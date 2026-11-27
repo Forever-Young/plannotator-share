@@ -27,8 +27,16 @@ export function stripBase(pathname: string, base = portalBase()): string {
   return pathname.startsWith(base) ? '/' + pathname.slice(base.length) : pathname;
 }
 
+let sourceOverride: string | null = null;
+
+/** A bundle shows its documents one by one in the editor while the address bar keeps the bundle link. */
+export function setSourceOverride(url: string | null): void {
+  sourceOverride = url;
+}
+
 /** `/example.com/a/b.json` or `/https://example.com/a` -> the URL to fetch, else null. */
 export function sourceUrlFromLocation(loc: { pathname: string; search: string }, base = portalBase()): string | null {
+  if (sourceOverride) return sourceOverride;
   const path = stripBase(loc.pathname, base);
   if (path === '/') {
     // `/?url=https%3A%2F%2Fhost%2Fpath` is the same as `/host/path`.
@@ -140,12 +148,16 @@ export function portalPathForUrl(url: string, base = portalBase()): string {
 export interface LibraryEntry {
   key: string;
   title: string;
-  kind: 'url' | 'paste' | 'hash';
+  kind: 'url' | 'paste' | 'hash' | 'bundle';
   source?: string; // the fetch URL for kind 'url'
   createdAt: number;
   updatedAt: number;
   annotationCount: number;
   exportedAt?: number;
+  /** kind 'bundle': the keys (source URLs) of its documents. */
+  children?: string[];
+  /** A bundle's document: the bundle's key; hidden from the start page list. */
+  parent?: string;
 }
 
 export function documentTitle(payload: SharePayload, fallback: string): string {
@@ -259,4 +271,97 @@ export function noteExported(): boolean {
     window.location.href = portalBase();
   }
   return clear;
+}
+
+// ---- bundles -----------------------------------------------------------------
+
+export type BundleDocKind = 'markdown' | 'html' | 'text' | 'pdf' | 'image';
+
+export interface BundleDoc {
+  name: string;
+  url: string;
+  kind: BundleDocKind;
+}
+
+export interface Bundle {
+  title: string;
+  docs: BundleDoc[];
+}
+
+export function docKindFor(name: string, declared?: string): BundleDocKind {
+  const t = (declared || '').toLowerCase();
+  if (t === 'markdown' || t === 'html' || t === 'text' || t === 'pdf' || t === 'image') return t;
+  const ext = (name.match(/\.([A-Za-z0-9]+)(?:\?.*)?$/)?.[1] || '').toLowerCase();
+  if (ext === 'pdf') return 'pdf';
+  if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif'].includes(ext)) return 'image';
+  if (ext === 'html' || ext === 'htm') return 'html';
+  if (ext === 'md' || ext === 'markdown') return 'markdown';
+  return 'text';
+}
+
+/**
+ * `{"bundle":1,"title":"...","docs":[{"name":"a.md","url":"https://..."|"relative/a.md","type":"markdown"}]}`.
+ * Returns null when the text is not a bundle. Relative URLs resolve against the bundle's own URL.
+ */
+export function parseBundle(body: string, bundleUrl: string): Bundle | null {
+  if (!body.trimStart().startsWith('{')) return null;
+  try {
+    const data = JSON.parse(body) as { bundle?: unknown; title?: unknown; docs?: unknown };
+    if (!data.bundle || !Array.isArray(data.docs)) return null;
+    const docs: BundleDoc[] = [];
+    for (const raw of data.docs as Array<Record<string, unknown>>) {
+      if (!raw || typeof raw.url !== 'string') continue;
+      let url: URL;
+      try {
+        url = new URL(raw.url, bundleUrl);
+      } catch {
+        continue;
+      }
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') continue;
+      const name = typeof raw.name === 'string' && raw.name ? raw.name : decodeURIComponent(url.pathname.split('/').pop() || url.href);
+      docs.push({ name, url: url.toString(), kind: docKindFor(name, typeof raw.type === 'string' ? raw.type : undefined) });
+    }
+    if (!docs.length) return null;
+    return { title: typeof data.title === 'string' && data.title ? data.title : 'Review pack', docs };
+  } catch {
+    return null;
+  }
+}
+
+let bundleParent: string | null = null;
+export function setBundleParent(key: string | null): void {
+  bundleParent = key;
+}
+export function getBundleParent(): string | null {
+  return bundleParent;
+}
+
+/** One annotation list as readable text (same wording as the plannotator-share skill's `import`). */
+export function annotationsAsText(annotations: ShareableAnnotation[]): string {
+  const quote = (t: string) => {
+    const one = t.split(/\s+/).join(' ');
+    return one.length > 300 ? one.slice(0, 300) + '...' : one;
+  };
+  const lines = annotations.map((a) => {
+    if (a[0] === 'G') return `- Global comment: ${a[1]}`;
+    if (a[0] === 'D') return `- Delete: "${quote(a[1])}"`;
+    const label = a[5] ? 'Label' : 'Comment';
+    return `- ${label} on "${quote(a[1])}": ${a[2]}`;
+  });
+  return lines.length ? lines.join('\n') : '(no annotations)';
+}
+
+/** The whole bundle's answer: one heading per document. Read-only documents are listed as such. */
+export function bundleAnswer(bundle: Bundle, draftFor: (url: string) => AutosaveDraft | null): string {
+  const parts = [`# Review of ${bundle.title}`];
+  for (const doc of bundle.docs) {
+    parts.push(`## ${doc.name}`);
+    if (doc.kind === 'pdf' || doc.kind === 'image') {
+      parts.push('(read-only, not annotated)');
+      continue;
+    }
+    const draft = draftFor(doc.url);
+    parts.push(annotationsAsText(draft ? draft.a : []));
+  }
+  return parts.join('\n\n');
 }

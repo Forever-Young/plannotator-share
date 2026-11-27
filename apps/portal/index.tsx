@@ -4,7 +4,8 @@ import ReactDOM from 'react-dom/client';
 import App from '@plannotator/editor';
 import '@plannotator/editor/styles';
 import { onCaughtRenderError, RegionBoundary } from '@plannotator/ui/components/RegionBoundary';
-import { portalBase } from '@plannotator/ui/utils/customSource';
+import { parseBundle, portalBase, sourceUrlFromLocation } from '@plannotator/ui/utils/customSource';
+import { Bundle } from './Bundle';
 import { Landing, shouldShowLanding } from './Landing';
 
 const rootElement = document.getElementById('root');
@@ -13,10 +14,8 @@ if (!rootElement) {
 }
 
 const root = ReactDOM.createRoot(rootElement, { onCaughtError: onCaughtRenderError });
-if (shouldShowLanding()) {
-  // Custom: nothing to open yet, so show the start page instead of an empty editor.
-  root.render(<Landing />);
-} else {
+
+const renderEditor = () =>
   root.render(
     <React.StrictMode>
       {/* The last resort: a draw that throws past every region's own boundary never leaves the page blank. */}
@@ -32,4 +31,23 @@ if (shouldShowLanding()) {
       </a>
     </React.StrictMode>
   );
+
+if (shouldShowLanding()) {
+  // Custom: nothing to open yet, so show the start page instead of an empty editor.
+  root.render(<Landing />);
+} else {
+  // Custom: a source link may be a bundle (several documents); anything else opens in the editor.
+  const sourceUrl = sourceUrlFromLocation(window.location);
+  if (sourceUrl && /\.json(\?|$)/i.test(sourceUrl)) {
+    fetch(sourceUrl)
+      .then((r) => (r.ok ? r.text() : ''))
+      .then((body) => {
+        const bundle = parseBundle(body, sourceUrl);
+        if (bundle) root.render(<Bundle bundle={bundle} bundleUrl={sourceUrl} />);
+        else renderEditor();
+      })
+      .catch(renderEditor);
+  } else {
+    renderEditor();
+  }
 }

@@ -5,7 +5,7 @@
  */
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  documentTitle, hashKey, libraryList, libraryRemove, libraryUpsert, loadDocBody, payloadFromBody, portalBase, portalPathForUrl,
+  documentTitle, hashKey, libraryList, loadDraft, libraryRemove, libraryUpsert, loadDocBody, payloadFromBody, portalBase, portalPathForUrl,
   saveDocBody, type LibraryEntry,
 } from '@plannotator/ui/utils/customSource';
 
@@ -40,7 +40,10 @@ export function Landing(): React.ReactElement {
   const portal = useMemo(() => window.location.origin + base, [base]);
   const [text, setText] = useState('');
   const [message, setMessage] = useState<React.ReactNode>('');
-  const [library, setLibrary] = useState<LibraryEntry[]>(() => libraryList());
+  const [library, setLibrary] = useState<LibraryEntry[]>(() => libraryList().filter((e) => !e.parent));
+  const refreshLibrary = () => setLibrary(libraryList().filter((e) => !e.parent));
+  const countFor = (e: LibraryEntry) =>
+    e.kind === 'bundle' ? (e.children ?? []).reduce((n, u) => n + (loadDraft(u)?.a.length ?? 0), 0) : e.annotationCount;
   const [copied, setCopied] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -88,10 +91,10 @@ export function Landing(): React.ReactElement {
   };
 
   const openEntry = (e: LibraryEntry) => {
-    if (e.kind === 'url' && e.source) return go(portalPathForUrl(e.source, base));
+    if ((e.kind === 'url' || e.kind === 'bundle') && e.source) return go(portalPathForUrl(e.source, base));
     if (!loadDocBody(e.key)) {
       libraryRemove(e.key);
-      setLibrary(libraryList());
+      refreshLibrary();
       return setMessage('That document is no longer saved in this browser, so it was removed from the list.');
     }
     go(`${base}?open=${encodeURIComponent(e.key)}`);
@@ -99,8 +102,9 @@ export function Landing(): React.ReactElement {
   const removeEntry = (e: LibraryEntry) => {
     const exported = e.exportedAt ? '' : ' It has not been exported yet.';
     if (!window.confirm(`Remove "${e.title}" and its annotations from this browser?${exported}`)) return;
+    for (const child of e.children ?? []) libraryRemove(child);
     libraryRemove(e.key);
-    setLibrary(libraryList());
+    refreshLibrary();
   };
 
   const prompt = agentPrompt(portal);
@@ -140,8 +144,8 @@ export function Landing(): React.ReactElement {
                   <button className="open" onClick={() => openEntry(e)}>
                     <strong>{e.title}</strong>
                     <span className="meta">
-                      {e.kind === 'url' ? 'link' : e.kind === 'hash' ? 'share link' : 'pasted'} ·{' '}
-                      {e.annotationCount} annotation{e.annotationCount === 1 ? '' : 's'} · {new Date(e.updatedAt).toLocaleString()}
+                      {e.kind === 'url' ? 'link' : e.kind === 'bundle' ? `${e.children?.length ?? 0} documents` : e.kind === 'hash' ? 'share link' : 'pasted'} ·{' '}
+                      {countFor(e)} annotation{countFor(e) === 1 ? '' : 's'} · {new Date(e.updatedAt).toLocaleString()}
                       {e.exportedAt ? ' · exported' : ''}
                     </span>
                   </button>

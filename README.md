@@ -13,6 +13,8 @@ It is a self-hosted build of the share portal of [Plannotator](https://github.co
 - **Autosave.** Your annotations are saved in your browser as you type, nothing is sent to a server.
 - **Your documents.** Every document you open is listed on the start page; reopen or remove any of them. After you
   copy your result from **Export**, the page offers to clear the saved copy.
+- **Several documents at once.** A link to a `bundle.json` opens a set of files as tabs. Markdown, text and HTML can be
+  annotated; PDFs and images are shown read-only. **Export all** copies every document's notes in one block.
 - **Copy the result back.** Use **Export → Annotations** (readable text) or **Export → Share** (a link) and send it to
   whoever asked for the review.
 - **Works with any AI agent.** The start page has a prompt that teaches an agent to build a link from a Markdown file

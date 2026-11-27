@@ -23,9 +23,15 @@ for a personal share portal. Branch `custom`; upstream `main` is untouched.
   Cancel keeps it). When the browser is full, the oldest exported entries go first. `ExportModal.tsx` has a one-line hook.
   Only copies from the Export dialog count; "Copy Share Link" in the Options menu does not mark an entry.
   Drive/Dropbox/OneDrive links get an explanation instead of a fetch: those hosts block cross-origin reads.
+- Bundles (`apps/portal/Bundle.tsx`): a link to a `bundle.json` (`{"bundle":1,"title":"...","docs":[{"name":"a.md","url":"a.md"}]}`,
+  relative URLs resolve against the bundle's URL) opens several documents as tabs. Markdown, text and HTML open in the
+  editor, annotated and autosaved separately; PDFs (browser's built-in viewer in a frame) and images are view-only.
+  The address bar keeps the bundle link. **Export all** copies every document's annotations under its file name, then
+  offers to clear the saved copies. The start page lists a bundle as one entry. The skill builds bundles from several
+  files, or any PDF or image, uploading each file and then `bundle.json`.
 - `PORTAL_BASE=/repo/` at build time hosts the portal under a sub-path (GitHub project pages).
 - `custom/e2e/`: `serve.py` (static portal with SPA fallback plus a CORS document host) and
-  `autosave.mjs` and `landing.mjs` (Playwright checks: annotate, reload, library, export prompt, paste box, links, Drive message).
+  `autosave.mjs`, `landing.mjs` and `bundle.mjs` (Playwright checks: annotate, reload, library, export prompt, paste box, links, Drive message).
 
 CORS: a document host must send `Access-Control-Allow-Origin` for the portal's origin (GET only). On S3-compatible
 storage that is a bucket CORS rule; on a CDN a response header rule.

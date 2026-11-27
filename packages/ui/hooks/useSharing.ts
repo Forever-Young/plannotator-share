@@ -26,7 +26,7 @@ import {
   loadFromPasteId,
 } from '../utils/sharing';
 import {
-  documentTitle, hashKey, isRemoved, libraryList, libraryUpsert, loadDocBody, loadDraft, payloadFromBody,
+  documentTitle, getBundleParent, hashKey, isRemoved, libraryList, libraryUpsert, loadDocBody, loadDraft, payloadFromBody,
   portalBase, saveDocBody, saveDraft, setCurrentDocument, sourceUrlFromLocation, stripBase, type LibraryEntry,
 } from '../utils/customSource';
 
@@ -194,6 +194,7 @@ export function useSharing(
           key,
           kind: meta.kind,
           source: meta.source,
+          parent: getBundleParent() ?? undefined,
           title: documentTitle(payload, meta.source ?? key),
           updatedAt: Date.now(),
           annotationCount: restored.length + (parsedGlobals.length ? 1 : 0),
@@ -403,6 +404,7 @@ export function useSharing(
     return () => {
       window.removeEventListener('pagehide', flush);
       document.removeEventListener('visibilitychange', flush);
+      flush(); // switching documents in a bundle unmounts the editor: keep the last edit
     };
   }, []);
 

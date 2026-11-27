@@ -1,0 +1,41 @@
+// End-to-end check of a bundle: tabs, per-document annotations, a read-only PDF, Export all.
+// Usage: CHROME=... PLAYWRIGHT=... node bundle.mjs <portal-root-url> <bundle-link-path>
+const { chromium } = await import(process.env.PLAYWRIGHT);
+const [root, bundlePath] = process.argv.slice(2);
+const b = await chromium.launch({ executablePath: process.env.CHROME });
+const ctx = await b.newContext({ viewport: { width: 1300, height: 850 }, permissions: ['clipboard-read', 'clipboard-write'] });
+let failed = 0;
+const check = (name, ok) => { console.log(ok ? 'ok  ' : 'FAIL', name); if (!ok) failed++; };
+const page = await ctx.newPage();
+page.on('pageerror', (e) => console.log('PAGEERROR', e.message));
+await page.goto(root + bundlePath);
+await page.getByRole('tab', { name: /report\.md/ }).waitFor();
+check('bundle shows a tab per document', (await page.getByRole('tab').count()) === 4);
+check('the PDF tab is marked view only', await page.getByRole('tab', { name: /deck\.pdf \(view only\)/ }).isVisible());
+await page.getByText('First paragraph').waitFor(); await page.waitForTimeout(1500);
+await page.mouse.click(822, 163 + 44); // the page-level Comment button, below the 44px tab bar
+await page.getByPlaceholder('Add a global comment...').fill('comment on report');
+await page.getByRole('button', { name: 'Add', exact: true }).click(); await page.waitForTimeout(800);
+await page.getByRole('tab', { name: /notes\.md/ }).click();
+await page.getByText('second tab').waitFor(); await page.waitForTimeout(1500);
+check('second document opens in the editor', true);
+await page.getByRole('tab', { name: /deck\.pdf/ }).click(); await page.waitForTimeout(800);
+check('PDF opens in a frame, read-only', (await page.locator('iframe[title="deck.pdf"]').count()) === 1);
+await page.getByRole('tab', { name: /report\.md/ }).click();
+await page.getByText('First paragraph').waitFor(); await page.waitForTimeout(1500);
+check('annotation on the first document is still there after switching', (await page.locator('body').innerText()).includes('comment on report'));
+check('address bar keeps the bundle link', page.url().endsWith(bundlePath));
+page.once('dialog', (d) => d.dismiss());
+await page.getByRole('button', { name: 'Export all' }).click(); await page.waitForTimeout(800);
+const clip = await page.evaluate(() => navigator.clipboard.readText());
+check('Export all text has a heading per document', clip.includes('## report.md') && clip.includes('## notes.md') && clip.includes('## deck.pdf') && clip.includes('(read-only, not annotated)'));
+check('Export all carries the comment', clip.includes('Global comment: comment on report'));
+await page.reload();
+await page.getByRole('tab', { name: /report\.md/ }).waitFor(); await page.waitForTimeout(1800);
+check('reload keeps the bundle and its annotation', (await page.locator('body').innerText()).includes('comment on report'));
+await page.goto(root);
+await page.getByRole('heading', { name: 'Annotate a document' }).waitFor();
+const list = await page.getByRole('region', { name: 'Your documents' }).innerText();
+check('start page lists the bundle once, with its count', list.includes('Review pack') && list.includes('4 documents') && !list.includes('notes.md') && list.includes('1 annotation'));
+await b.close();
+process.exit(failed ? 1 : 0);
