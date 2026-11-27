@@ -50,6 +50,8 @@ interface ExportModalProps {
   onClose: () => void;
   shareUrl: string;
   shareUrlSize: string;
+  /** Custom: short link with the notes only. */
+  answersUrl?: string;
   /** Short share URL from the paste service (empty string when unavailable) */
   shortShareUrl?: string;
   /** Whether the short URL is currently being generated */
@@ -86,6 +88,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   onClose,
   shareUrl,
   shareUrlSize,
+  answersUrl = '',
   shortShareUrl = '',
   isGeneratingShortUrl = false,
   shortUrlError = '',
@@ -102,7 +105,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 }) => {
   // Custom: no short-link service here, so a link longer than 2 KB is not offered; the text is.
   const linkTooLong = shareUrl.length > 2048 && !onGenerateShortUrl;
-  const defaultTab = initialTab || (sharingEnabled && !linkTooLong ? 'share' : 'annotations');
+  const defaultTab = initialTab || (sharingEnabled && (!linkTooLong || !!answersUrl) ? 'share' : 'annotations');
   const [activeTab, setActiveTab] = useState<Tab>(defaultTab);
   const [copied, setCopied] = useState<'short' | 'full' | 'annotations' | false>(false);
   const [saveStatus, setSaveStatus] = useState<Record<SaveTarget, SaveStatus>>({ obsidian: 'idle', bear: 'idle', octarine: 'idle', notion: 'idle' });
@@ -112,7 +115,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   // Reset tab when modal opens
   useEffect(() => {
     if (isOpen) {
-      setActiveTab(initialTab || (sharingEnabled && !linkTooLong ? 'share' : 'annotations'));
+      setActiveTab(initialTab || (sharingEnabled && (!linkTooLong || !!answersUrl) ? 'share' : 'annotations'));
     }
   }, [isOpen, initialTab, sharingEnabled]);
 
@@ -374,11 +377,36 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               ) : null}
 
               {/* Full hash URL — hidden when hash-based sharing is unavailable (HTML mode) */}
+              {answersUrl && (
+                <div>
+                  <label className="block text-xs font-medium text-muted-foreground mb-2">
+                    Notes only (short link)
+                  </label>
+                  <div className="relative group">
+                    <textarea
+                      readOnly
+                      value={answersUrl}
+                      className="w-full h-20 bg-muted rounded-lg p-3 pr-20 text-xs font-mono resize-none focus:outline-none focus:ring-2 focus:ring-accent/50"
+                      onClick={e => (e.target as HTMLTextAreaElement).select()}
+                    />
+                    <button
+                      onClick={() => handleCopy(answersUrl, 'short')}
+                      className="absolute top-2 right-2 px-2 py-1 rounded text-xs font-medium bg-background/80 hover:bg-background border border-border/50 transition-colors"
+                    >
+                      {copied === 'short' ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground mt-1">
+                    Only your notes, not the document. Give it to the person or agent who sent the document.
+                  </p>
+                </div>
+              )}
+
               {linkTooLong && (
                 <div className="p-3 rounded-lg border bg-amber-500/10 border-amber-500/20 text-xs text-amber-600 dark:text-amber-400">
                   <p className="mb-2">
                     This document with its notes makes a link of {shareUrlSize}, too long for most messaging apps.
-                    Copy the annotations as text instead.
+                    Use the notes-only link above or copy the annotations as text instead.
                   </p>
                   <button
                     onClick={() => setActiveTab('annotations')}

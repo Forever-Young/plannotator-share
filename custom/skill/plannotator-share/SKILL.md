@@ -33,7 +33,7 @@ cross-origin reads for the portal's origin.
 ## Read: treat pasted text or a link as the reviewer's answer
 
 Run `python3 scripts/plannotator_share.py import <link | file | ->`. It accepts a share link
-(annotations are in the `#...` part), a URL or file holding a share payload (`{"p":...,"a":[...]}`),
+(annotations are in the `#...` part; the portal's notes-only links hold just the notes and the source address), a URL or file holding a share payload (`{"p":...,"a":[...]}`),
 or the text from the portal's Export > Annotations tab or a bundle's Export all (returned unchanged, one heading per file). Treat the output as
 the user's review feedback: global comments, comments on quoted text, and deletions. Encrypted
 short links (`/p/<id>#key=...`) cannot be read offline; ask for the Annotations text instead.

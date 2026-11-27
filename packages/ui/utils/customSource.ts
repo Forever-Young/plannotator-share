@@ -273,6 +273,27 @@ export function noteExported(): boolean {
   return clear;
 }
 
+/**
+ * Fetch the document a notes-only link refers to and lay the link's notes over it.
+ * Returns the share payload, or a message for the person when the document cannot be read.
+ */
+export async function notesOnlyDocument(
+  sourceUrl: string,
+  annotations: SharePayload['a'],
+  globals: SharePayload['g'],
+): Promise<SharePayload | string> {
+  if (!/^https?:\/\//i.test(sourceUrl)) return 'This link points at something that is not a web address.';
+  let response: Response;
+  try {
+    response = await fetch(sourceUrl);
+  } catch {
+    return `Could not fetch ${sourceUrl}. The host may be down or may not allow this page to read it (CORS).`;
+  }
+  if (!response.ok) return `Could not load ${sourceUrl}: the host answered ${response.status}.`;
+  const doc = payloadFromBody(await response.text(), sourceUrl, response.headers.get('content-type') ?? '');
+  return { ...doc, a: annotations, g: globals };
+}
+
 // ---- bundles -----------------------------------------------------------------
 
 export type BundleDocKind = 'markdown' | 'html' | 'text' | 'pdf' | 'image';

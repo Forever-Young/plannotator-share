@@ -24,9 +24,10 @@ import {
   formatUrlSize,
   createShortShareUrl,
   loadFromPasteId,
+  compress,
 } from '../utils/sharing';
 import {
-  documentTitle, getBundleParent, hashKey, isRemoved, libraryList, libraryUpsert, loadDocBody, loadDraft, payloadFromBody,
+  documentTitle, getBundleParent, notesOnlyDocument, hashKey, isRemoved, libraryList, libraryUpsert, loadDocBody, loadDraft, payloadFromBody,
   portalBase, saveDocBody, saveDraft, setCurrentDocument, sourceUrlFromLocation, stripBase, type LibraryEntry,
 } from '../utils/customSource';
 
@@ -49,6 +50,8 @@ interface UseSharingResult {
 
   /** Human-readable size of the share URL */
   shareUrlSize: string;
+  /** Custom: a short link with the notes only (and the source address, when there is one). */
+  answersUrl: string;
 
   /** Short share URL backed by the paste service (empty string when unavailable) */
   shortShareUrl: string;
@@ -128,6 +131,8 @@ export function useSharing(
   const [isLoadingShared, setIsLoadingShared] = useState(true);
   const [shareUrl, setShareUrl] = useState('');
   const [shareUrlSize, setShareUrlSize] = useState('');
+  const [answersUrl, setAnswersUrl] = useState('');
+  const [answersSource, setAnswersSource] = useState<string | null>(null);
   const [shortShareUrl, setShortShareUrl] = useState('');
   const [isGeneratingShortUrl, setIsGeneratingShortUrl] = useState(false);
   const [shortUrlError, setShortUrlError] = useState('');
@@ -202,6 +207,7 @@ export function useSharing(
           annotationCount: restored.length + (parsedGlobals.length ? 1 : 0),
         });
         setCurrentDocument(key);
+        setAnswersSource(meta.kind === 'url' ? meta.source ?? null : null);
         onSharedLoad?.();
       };
 
@@ -301,7 +307,23 @@ export function useSharing(
         return false;
       }
 
-      const payload = await parseShareHash();
+      let payload = await parseShareHash();
+
+      // Custom: a notes-only link ({n:1, u?, a}) is the answers without the document. With a source
+      // address the document is fetched and the notes laid over it; without one there is nothing to show.
+      if (payload && (payload as { n?: number }).n) {
+        const notes = payload as unknown as { u?: string; a: SharePayload['a']; g?: SharePayload['g'] };
+        if (!notes.u) {
+          setShareLoadError('This link holds review notes only, with no document to show them on. Give it to an agent that has the plannotator-share skill, or ask the sender for the document link.');
+          return false;
+        }
+        const result = await notesOnlyDocument(notes.u, notes.a, notes.g);
+        if (typeof result === 'string') {
+          setShareLoadError(result);
+          return false;
+        }
+        payload = result;
+      }
 
       if (payload) {
         if (payload.h && payload.r === 'html') {
@@ -441,6 +463,22 @@ export function useSharing(
       setShareUrlSize('');
     }
   }, [markdown, annotations, globalAttachments, shareBaseUrl, rawHtml, renderAs, shareRequestContext]);
+
+  // Custom: the notes-only link follows the annotations.
+  useEffect(() => {
+    let cancelled = false;
+    if (!annotations.length && !globalAttachments.length) {
+      setAnswersUrl('');
+      return;
+    }
+    const notes = { n: 1, u: answersSource ?? undefined, a: toShareable(annotations), g: toShareableImages(globalAttachments) };
+    compress(notes).then((hash) => {
+      if (!cancelled && shareBaseUrl) setAnswersUrl(`${shareBaseUrl}/#${hash}`);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [annotations, globalAttachments, answersSource, shareBaseUrl]);
 
   // Auto-refresh share URL when dependencies change
   useEffect(() => {
@@ -647,6 +685,7 @@ export function useSharing(
     isLoadingShared,
     shareUrl,
     shareUrlSize,
+    answersUrl,
     shortShareUrl,
     isGeneratingShortUrl,
     shortUrlError,

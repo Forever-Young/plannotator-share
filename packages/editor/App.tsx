@@ -2660,6 +2660,7 @@ const App: React.FC = () => {
     isLoadingShared,
     shareUrl,
     shareUrlSize,
+    answersUrl,
     shortShareUrl,
     isGeneratingShortUrl,
     shortUrlError,
@@ -8334,6 +8335,7 @@ const App: React.FC = () => {
           onClose={() => { setShowExport(false); setInitialExportTab(undefined); }}
           shareUrl={shareUrl}
           shareUrlSize={shareUrlSize}
+          answersUrl={answersUrl}
           shortShareUrl={shortShareUrl}
           isGeneratingShortUrl={isGeneratingShortUrl}
           shortUrlError={shortUrlError}
