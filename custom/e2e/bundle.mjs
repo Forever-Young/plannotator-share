@@ -52,5 +52,17 @@ check('Clear asks inside the page first', await d2.getByRole('group', { name: 'C
 await d2.getByRole('button', { name: 'Clear', exact: true }).click();
 await page.getByRole('heading', { name: 'Annotate a document' }).waitFor();
 check('Clear removes the bundle and its notes', (await page.locator('body').innerText()).includes('Review pack') === false);
+// narrow screen: the buttons on the right stay on screen and only the file list scrolls
+await page.setViewportSize({ width: 420, height: 800 });
+await page.goto(root + bundlePath);
+await page.getByRole('tab').first().waitFor();
+const boxOf = async (loc) => loc.boundingBox();
+const exportBox = await boxOf(page.getByRole('button', { name: 'Export all' }));
+const anotherBox = await boxOf(page.getByRole('link', { name: 'Open another' }));
+check('narrow screen: Export all and Open another are fully on screen', exportBox && anotherBox && exportBox.x >= 0 && exportBox.x + exportBox.width <= 420 && anotherBox.x + anotherBox.width <= 420);
+const scroll = await page.getByRole('tablist').evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth }));
+check('narrow screen: the file list scrolls on its own', scroll.sw > scroll.cw);
+const pageScroll = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+check('narrow screen: the page itself does not scroll sideways', pageScroll);
 await b.close();
 process.exit(failed ? 1 : 0);

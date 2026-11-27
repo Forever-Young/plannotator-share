@@ -63,31 +63,39 @@ export function Bundle({ bundle, bundleUrl }: { bundle: BundleData; bundleUrl: s
   return (
     <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: 'var(--background)', color: 'var(--foreground)' }}>
       <div
-        role="tablist"
-        aria-label={bundle.title}
-        style={{ height: BAR, flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 6, padding: '0 10px', overflowX: 'auto', borderBottom: '1px solid var(--border)', font: '13px system-ui, sans-serif' }}
+        style={{ height: BAR, flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px', borderBottom: '1px solid var(--border)', font: '13px system-ui, sans-serif' }}
       >
-        <strong style={{ marginRight: 8, whiteSpace: 'nowrap' }}>{bundle.title}</strong>
-        {bundle.docs.map((d, i) => (
-          <button
-            key={d.url}
-            role="tab"
-            aria-selected={i === active}
-            onClick={() => choose(i)}
-            style={{
-              padding: '5px 10px', borderRadius: 6, whiteSpace: 'nowrap', cursor: 'pointer', color: 'inherit', font: 'inherit',
-              border: '1px solid var(--border)', background: i === active ? 'color-mix(in srgb, var(--primary) 18%, transparent)' : 'transparent',
-            }}
-          >
-            {d.name}
-            {d.kind === 'pdf' || d.kind === 'image' ? ' (view only)' : counts[i] ? ` (${counts[i]})` : ''}
+        <strong style={{ flex: '0 1 auto', minWidth: 0, maxWidth: '28vw', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={bundle.title}>
+          {bundle.title}
+        </strong>
+        {/* Only the list of files scrolls; the buttons on the right stay on screen. */}
+        <div
+          role="tablist"
+          aria-label={bundle.title}
+          style={{ flex: '1 1 0', minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'thin', height: '100%' }}
+        >
+          {bundle.docs.map((d, i) => (
+            <button
+              key={d.url}
+              role="tab"
+              aria-selected={i === active}
+              onClick={() => choose(i)}
+              style={{
+                flex: '0 0 auto', padding: '5px 10px', borderRadius: 6, whiteSpace: 'nowrap', cursor: 'pointer', color: 'inherit', font: 'inherit',
+                border: '1px solid var(--border)', background: i === active ? 'color-mix(in srgb, var(--primary) 18%, transparent)' : 'transparent',
+              }}
+            >
+              {d.name}
+              {d.kind === 'pdf' || d.kind === 'image' ? ' (view only)' : counts[i] ? ` (${counts[i]})` : ''}
+            </button>
+          ))}
+        </div>
+        <div style={{ flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 10 }}>
+          <button onClick={() => setExporting(true)} style={{ padding: '5px 10px', borderRadius: 6, cursor: 'pointer', color: 'inherit', font: 'inherit', border: '1px solid var(--border)', whiteSpace: 'nowrap' }}>
+            Export all
           </button>
-        ))}
-        <span style={{ flex: 1 }} />
-        <button onClick={() => setExporting(true)} style={{ padding: '5px 10px', borderRadius: 6, cursor: 'pointer', color: 'inherit', font: 'inherit', border: '1px solid var(--border)', whiteSpace: 'nowrap' }}>
-          Export all
-        </button>
-        <a href={portalBase()} style={{ opacity: 0.6, color: 'inherit', whiteSpace: 'nowrap' }}>Open another</a>
+          <a href={portalBase()} style={{ opacity: 0.6, color: 'inherit', whiteSpace: 'nowrap' }}>Open another</a>
+        </div>
       </div>
       <div style={{ flex: '1 1 auto', minHeight: 0, ['--pn-viewport-height' as string]: `calc(100dvh - ${BAR}px)` }}>
         {doc.kind === 'pdf' ? (
