@@ -254,23 +254,21 @@ export function isRemoved(key: string): boolean {
 }
 
 /**
- * Called by the Export modal after a successful copy. The first time for a document it marks
- * the entry as exported and asks whether to clear the saved copy; returns true when cleared.
+ * Called by the Export dialog after a successful copy. The first time for a document it marks the entry
+ * as exported and returns true: the dialog then offers to clear the saved copy (see clearCurrentDocument).
  */
-export function noteExported(): boolean {
+export function markExported(): boolean {
   if (!currentKey) return false;
   const entry = libraryList().find((e) => e.key === currentKey);
   if (!entry || entry.exportedAt) return false;
   libraryUpsert({ key: currentKey, exportedAt: Date.now() });
-  const clear = window.confirm(
-    'Copied. This document and its annotations are also saved in this browser.\n\n' +
-      'OK = remove the saved copy now.\nCancel = keep it (you can remove it later from the start page).',
-  );
-  if (clear) {
-    libraryRemove(currentKey);
-    window.location.href = portalBase();
-  }
-  return clear;
+  return true;
+}
+
+/** Remove the open document's saved copy and its notes from this browser, and go to the start page. */
+export function clearCurrentDocument(): void {
+  if (currentKey) libraryRemove(currentKey);
+  window.location.href = portalBase();
 }
 
 /**

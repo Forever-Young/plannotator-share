@@ -19,15 +19,15 @@ for a personal share portal. Branch `custom`; upstream `main` is untouched.
 - Library (`customSource.ts`, localStorage): every opened document is listed with title, source, annotation count and
   time. Pasted and share-link documents keep their text in the browser (`?open=<key>` reopens one; a reload keeps
   working); link documents keep annotations only and are refetched. Nothing is removed unless you confirm: Remove on the
-  start page, or the prompt after the first copy from Export (marks the entry exported; OK removes the saved copy,
-  Cancel keeps it). When the browser is full, the oldest exported entries go first. `ExportModal.tsx` has a one-line hook.
+  start page (asks inline), or the notice after the first copy from Export (marks the entry exported; Clear removes the
+  saved copy, Keep leaves it). No browser alert/confirm boxes are used. When the browser is full, the oldest exported entries go first. `ExportModal.tsx` has a one-line hook.
   Only copies from the Export dialog count; "Copy Share Link" in the Options menu does not mark an entry.
   Drive/Dropbox/OneDrive links get an explanation instead of a fetch: those hosts block cross-origin reads.
 - Bundles (`apps/portal/Bundle.tsx`): a link to a `bundle.json` (`{"bundle":1,"title":"...","docs":[{"name":"a.md","url":"a.md"}]}`,
   relative URLs resolve against the bundle's URL) opens several documents as tabs. Markdown, text and HTML open in the
   editor, annotated and autosaved separately; PDFs (browser's built-in viewer in a frame) and images are view-only.
-  The address bar keeps the bundle link. **Export all** copies every document's annotations under its file name, then
-  offers to clear the saved copies. The start page lists a bundle as one entry. The skill builds bundles from several
+  The address bar keeps the bundle link. **Export all** opens a dialog with every document's annotations (under its file name) in a field with a copy icon,
+  and a separate red "Clear saved copies…" that asks again in the dialog. The start page lists a bundle as one entry. The skill builds bundles from several
   files, or any PDF or image, uploading each file and then `bundle.json`.
 - A link straight to an image or a PDF (pasted on the start page, or `/<host>/<path>.png`) opens it read-only as a one-file bundle.
 - Notes-only link (`#<payload>` with `{n:1, u?, a}`): Export > Share offers it first. With `u` (the document came from a link)

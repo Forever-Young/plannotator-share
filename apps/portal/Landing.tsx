@@ -107,9 +107,9 @@ export function Landing(): React.ReactElement {
     }
     go(`${base}?open=${encodeURIComponent(e.key)}`);
   };
+  const [confirming, setConfirming] = useState<string | null>(null);
   const removeEntry = (e: LibraryEntry) => {
-    const exported = e.exportedAt ? '' : ' It has not been exported yet.';
-    if (!window.confirm(`Remove "${e.title}" and its annotations from this browser?${exported}`)) return;
+    setConfirming(null);
     for (const child of e.children ?? []) libraryRemove(child);
     libraryRemove(e.key);
     refreshLibrary();
@@ -149,6 +149,16 @@ export function Landing(): React.ReactElement {
             <ul className="lib">
               {library.map((e) => (
                 <li key={e.key}>
+                  {confirming === e.key ? (
+                    <div className="confirm" role="group" aria-label={`Confirm removing ${e.title}`}>
+                      <span>
+                        Remove “{e.title}” and its notes from this browser?{e.exportedAt ? '' : ' It has not been exported yet.'}
+                      </span>
+                      <button onClick={() => setConfirming(null)}>Cancel</button>
+                      <button className="danger" onClick={() => removeEntry(e)}>Remove</button>
+                    </div>
+                  ) : (
+                  <>
                   <button className="open" onClick={() => openEntry(e)}>
                     <strong>{e.title}</strong>
                     <span className="meta">
@@ -157,7 +167,9 @@ export function Landing(): React.ReactElement {
                       {e.exportedAt ? ' · exported' : ''}
                     </span>
                   </button>
-                  <button className="del" onClick={() => removeEntry(e)} aria-label={`Remove ${e.title}`}>Remove</button>
+                  <button className="del" onClick={() => setConfirming(e.key)} aria-label={`Remove ${e.title}`}>Remove</button>
+                  </>
+                  )}
                 </li>
               ))}
             </ul>
@@ -220,6 +232,9 @@ const CSS = `
 .landing .lib .open{flex:1;text-align:left;display:flex;flex-direction:column;gap:2px;min-width:0}
 .landing .lib .open strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .landing .lib .meta{color:var(--muted);font-size:12.5px}
+.landing .lib .confirm{flex:1;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1px solid #dc2626;border-radius:8px;padding:8px 10px}
+.landing .lib .confirm span{flex:1;min-width:200px}
+.landing button.danger{background:#dc2626;border-color:#dc2626;color:#fff}
 .landing .msg a{color:var(--accent)}
 .landing code{background:var(--code);padding:1px 5px;border-radius:4px;word-break:break-all}
 .landing pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;white-space:pre-wrap;font:12.5px/1.5 ui-monospace,monospace}

@@ -14,7 +14,7 @@ import { getOctarineSettings } from '../utils/octarine';
 import { getNotionParentPageId, isNotionAvailable } from '../utils/notion';
 import { wrapFeedbackForAgent } from '../utils/parser';
 import { copyTextToClipboard } from '../utils/clipboard';
-import { noteExported } from '../utils/customSource';
+import { clearCurrentDocument, markExported } from '../utils/customSource';
 import { noteServerSessionMismatch, withServerSession } from '../utils/serverSession';
 import { OverlayScrollArea } from './OverlayScrollArea';
 
@@ -108,6 +108,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const defaultTab = initialTab || (sharingEnabled && (!linkTooLong || !!answersUrl) ? 'share' : 'annotations');
   const [activeTab, setActiveTab] = useState<Tab>(defaultTab);
   const [copied, setCopied] = useState<'short' | 'full' | 'annotations' | false>(false);
+  const [askClear, setAskClear] = useState(false); // Custom: the "clear the saved copy?" notice
+  useEffect(() => {
+    if (!isOpen) setAskClear(false);
+  }, [isOpen]);
   const [saveStatus, setSaveStatus] = useState<Record<SaveTarget, SaveStatus>>({ obsidian: 'idle', bear: 'idle', octarine: 'idle', notion: 'idle' });
   const [saveErrors, setSaveErrors] = useState<Record<string, string>>({});
   const [savedUrls, setSavedUrls] = useState<Partial<Record<SaveTarget, string>>>({});
@@ -147,7 +151,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     if (await copyTextToClipboard(text)) {
       setCopied(which);
       setTimeout(() => setCopied(false), 2000);
-      noteExported(); // Custom: mark the document exported and offer to clear its saved copy
+      if (markExported()) setAskClear(true); // Custom: mark exported, then offer to clear the saved copy
     } else {
       console.error('Failed to copy');
     }
@@ -302,6 +306,26 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   Notes
                 </button>
               )}
+            </div>
+          )}
+
+          {askClear && (
+            <div className="mb-4 p-3 rounded-lg border bg-muted/50 border-border text-xs" role="status">
+              <p className="text-foreground">Copied. This document and your notes are also saved in this browser.</p>
+              <div className="flex gap-2 mt-2">
+                <button
+                  onClick={() => setAskClear(false)}
+                  className="px-3 py-1.5 rounded-md text-xs font-medium border border-border hover:bg-background transition-colors"
+                >
+                  Keep
+                </button>
+                <button
+                  onClick={clearCurrentDocument}
+                  className="px-3 py-1.5 rounded-md text-xs font-medium bg-red-600 text-white hover:bg-red-700 transition-colors"
+                >
+                  Clear
+                </button>
+              </div>
             </div>
           )}
 

@@ -25,7 +25,7 @@ export function Bundle({ bundle, bundleUrl }: { bundle: BundleData; bundleUrl: s
       return 0;
     }
   });
-  const [note, setNote] = useState('');
+  const [exporting, setExporting] = useState(false);
   const doc = bundle.docs[active];
 
   useEffect(() => {
@@ -41,7 +41,6 @@ export function Bundle({ bundle, bundleUrl }: { bundle: BundleData; bundleUrl: s
 
   const choose = (i: number) => {
     setActive(i);
-    setNote('');
     try {
       sessionStorage.setItem(storeKey, String(i));
     } catch {
@@ -53,22 +52,13 @@ export function Bundle({ bundle, bundleUrl }: { bundle: BundleData; bundleUrl: s
   setBundleParent(key);
   setSourceOverride(doc.kind === 'pdf' || doc.kind === 'image' ? null : doc.url);
 
-  const exportAll = async () => {
-    const text = bundleAnswer(bundle, loadDraft);
-    if (!(await copyTextToClipboard(text))) return setNote('Copy was blocked by the browser.');
-    setNote('Copied the annotations of every document.');
-    const entry = libraryList().find((e) => e.key === key);
-    if (entry && !entry.exportedAt) {
-      libraryUpsert({ key, exportedAt: Date.now() });
-      if (window.confirm('Copied. These documents and their annotations are also saved in this browser.\n\nOK = remove the saved copies now.\nCancel = keep them (you can remove them later from the start page).')) {
-        for (const d of bundle.docs) libraryRemove(d.url);
-        libraryRemove(key);
-        window.location.href = portalBase();
-      }
-    }
+  const clearAll = () => {
+    for (const d of bundle.docs) libraryRemove(d.url);
+    libraryRemove(key);
+    window.location.href = portalBase();
   };
 
-  const counts = useMemo(() => bundle.docs.map((d) => (loadDraft(d.url)?.a.length ?? 0)), [bundle, active, note]);
+  const counts = useMemo(() => bundle.docs.map((d) => (loadDraft(d.url)?.a.length ?? 0)), [bundle, active, exporting]);
 
   return (
     <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: 'var(--background)', color: 'var(--foreground)' }}>
@@ -94,8 +84,7 @@ export function Bundle({ bundle, bundleUrl }: { bundle: BundleData; bundleUrl: s
           </button>
         ))}
         <span style={{ flex: 1 }} />
-        {note && <span style={{ opacity: 0.7, whiteSpace: 'nowrap' }}>{note}</span>}
-        <button onClick={exportAll} style={{ padding: '5px 10px', borderRadius: 6, cursor: 'pointer', color: 'inherit', font: 'inherit', border: '1px solid var(--border)', whiteSpace: 'nowrap' }}>
+        <button onClick={() => setExporting(true)} style={{ padding: '5px 10px', borderRadius: 6, cursor: 'pointer', color: 'inherit', font: 'inherit', border: '1px solid var(--border)', whiteSpace: 'nowrap' }}>
           Export all
         </button>
         <a href={portalBase()} style={{ opacity: 0.6, color: 'inherit', whiteSpace: 'nowrap' }}>Open another</a>
@@ -115,11 +104,112 @@ export function Bundle({ bundle, bundleUrl }: { bundle: BundleData; bundleUrl: s
           </RegionBoundary>
         )}
       </div>
+      {exporting && (
+        <ExportAll
+          text={bundleAnswer(bundle, loadDraft)}
+          count={bundle.docs.length}
+          onCopied={() => {
+            const entry = libraryList().find((e) => e.key === key);
+            if (entry && !entry.exportedAt) libraryUpsert({ key, exportedAt: Date.now() });
+          }}
+          onClear={clearAll}
+          onClose={() => setExporting(false)}
+        />
+      )}
       {(doc.kind === 'pdf' || doc.kind === 'image') && (
         <div style={{ position: 'fixed', right: 12, bottom: 12, font: '12px system-ui', opacity: 0.8 }}>
           <a href={doc.url} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>Open in a new tab</a> · read-only, cannot be annotated here
         </div>
       )}
+    </div>
+  );
+}
+
+const PANEL: React.CSSProperties = {
+  background: 'var(--card, var(--background))', color: 'var(--foreground)', border: '1px solid var(--border)', borderRadius: 12,
+  width: 'min(680px, calc(100vw - 24px))', maxHeight: 'calc(100dvh - 24px)', display: 'flex', flexDirection: 'column', gap: 12, padding: 16,
+  font: '13px system-ui, sans-serif', boxShadow: '0 12px 40px rgba(0,0,0,.35)',
+};
+const BTN: React.CSSProperties = {
+  padding: '6px 12px', borderRadius: 6, cursor: 'pointer', color: 'inherit', font: 'inherit', border: '1px solid var(--border)', background: 'transparent',
+};
+const DANGER: React.CSSProperties = { ...BTN, background: '#dc2626', borderColor: '#dc2626', color: '#fff' };
+
+/** The text of every document's notes in a field, a Copy icon in its corner, and a separate, clearly marked Clear. */
+function ExportAll(props: { text: string; count: number; onCopied: () => void; onClear: () => void; onClose: () => void }): React.ReactElement {
+  const { text, count, onCopied, onClear, onClose } = props;
+  const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const copy = async () => {
+    const ok = await copyTextToClipboard(text);
+    setFailed(!ok);
+    setCopied(ok);
+    if (ok) {
+      onCopied();
+      window.setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  return (
+    <div
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(0,0,0,.55)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+    >
+      <div role="dialog" aria-modal="true" aria-label="Export all" style={PANEL}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <strong style={{ fontSize: 15 }}>Export all</strong>
+          <button onClick={onClose} aria-label="Close" style={{ ...BTN, border: 0, padding: 4, fontSize: 16 }}>✕</button>
+        </div>
+        <p style={{ margin: 0, opacity: 0.75 }}>The notes on every document, as text. Copy it and send it back.</p>
+        <div style={{ position: 'relative', minHeight: 0, display: 'flex' }}>
+          <textarea
+            readOnly
+            value={text}
+            aria-label="Notes on all documents"
+            onClick={(e) => (e.target as HTMLTextAreaElement).select()}
+            style={{ width: '100%', height: 280, boxSizing: 'border-box', padding: '12px 44px 12px 12px', border: '1px solid var(--border)', borderRadius: 8, background: 'var(--muted, transparent)', color: 'inherit', font: '12px/1.5 ui-monospace, monospace', resize: 'vertical' }}
+          />
+          <button
+            onClick={copy}
+            aria-label={copied ? 'Copied' : 'Copy'}
+            title={copied ? 'Copied' : 'Copy'}
+            style={{ ...BTN, position: 'absolute', top: 8, right: 8, padding: 6, lineHeight: 0, background: 'var(--background)' }}
+          >
+            {copied ? (
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
+            ) : (
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+            )}
+          </button>
+        </div>
+        {failed && <p role="status" style={{ margin: 0, color: '#ea580c' }}>The browser blocked copying. Select the text and copy it.</p>}
+        {confirming ? (
+          <div role="group" aria-label="Confirm clearing" style={{ border: '1px solid #dc2626', borderRadius: 8, padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <span>Remove the saved copies of {count} document{count === 1 ? '' : 's'} and all their notes from this browser? This cannot be undone.</span>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button onClick={() => setConfirming(false)} style={BTN}>Cancel</button>
+              <button onClick={onClear} style={DANGER}>Clear</button>
+            </div>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+            <button onClick={() => setConfirming(true)} style={{ ...BTN, borderColor: '#dc2626', color: '#dc2626' }}>Clear saved copies…</button>
+            <button onClick={onClose} style={BTN}>Close</button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -50,22 +50,25 @@ await page.getByText('Paragraph from the paste box').waitFor(); await page.waitF
 check('reopened entry has its comment', (await page.locator('body').innerText()).includes('pasted doc comment'));
 
 // 4. exporting marks it; Cancel keeps it
-page.once('dialog', (d) => d.dismiss());
-await exportAnnotations(); await page.waitForTimeout(500);
+await exportAnnotations();
+await page.getByRole('button', { name: 'Clear', exact: true }).waitFor({ timeout: 5000 }).catch(() => {});
+check('after the first copy the dialog offers Keep and Clear in the page', await page.getByRole('button', { name: 'Clear', exact: true }).isVisible());
+await page.getByRole('button', { name: 'Keep', exact: true }).click();
 await page.goto(root); await heading();
-check('exported entry is marked and kept', (await page.getByRole('region', { name: 'Your documents' }).innerText()).includes('exported'));
+check('exported entry is marked and kept (Keep)', (await page.getByRole('region', { name: 'Your documents' }).innerText()).includes('exported'));
 
 // 5. exporting a second document and accepting clears it
 await openText('# Throwaway\n\nTemporary words.\n', 'Temporary words');
-page.once('dialog', (d) => d.accept());
 await exportAnnotations();
+await page.getByRole('button', { name: 'Clear', exact: true }).click();
 await heading();
 const after = await page.getByRole('region', { name: 'Your documents' }).innerText();
-check('accepting the prompt removes the saved copy', !after.includes('Throwaway'));
+check('Clear removes the saved copy', !after.includes('Throwaway'));
 
 // 6. manual delete asks first
-page.once('dialog', (d) => d.accept());
 await page.getByRole('button', { name: /Remove Big report/ }).click();
+check('remove asks inside the page first', await page.getByRole('group', { name: /Confirm removing Big report/ }).isVisible());
+await page.getByRole('group', { name: /Confirm removing Big report/ }).getByRole('button', { name: 'Remove', exact: true }).click();
 check('manual remove works', !(await page.getByRole('region', { name: 'Your documents' }).innerText()).includes('Big report'));
 
 // 7. ?url= form, and a Drive link is explained with a clickable link
