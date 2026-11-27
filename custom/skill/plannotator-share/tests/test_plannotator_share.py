@@ -35,6 +35,9 @@ class Roundtrip(unittest.TestCase):
             up = os.path.join(d, "up.sh"); open(up, "w").write("#!/bin/sh\necho noise\necho https://files.example.com/x/$(basename $1)\n"); os.chmod(up, 0o755)
             os.environ["PLANNOTATOR_SHARE_UPLOAD_CMD"] = up
             try:
+                with self.assertRaises(SystemExit):  # the public portal cannot open source URLs
+                    ps.export(f, True, ps.DEFAULT_PORTAL)
+                ps.cors_problem = lambda url, portal: None
                 self.assertEqual(ps.export(f, True, "https://p.example"), "https://p.example/files.example.com/x/doc.md")
             finally:
                 del os.environ["PLANNOTATOR_SHARE_UPLOAD_CMD"]

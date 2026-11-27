@@ -2,12 +2,13 @@
 import http.server, os, sys, threading, functools
 
 DIST = sys.argv[1]; DOCS = sys.argv[2]
+FALLBACK = sys.argv[3] if len(sys.argv) > 3 else '/index.html'  # e.g. /repo/index.html for a sub-path build
 
 class Spa(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         path = self.translate_path(self.path.split('?')[0])
         if not os.path.isfile(path):
-            self.path = '/index.html'
+            self.path = FALLBACK
         super().do_GET()
     def log_message(self, *a): pass
 

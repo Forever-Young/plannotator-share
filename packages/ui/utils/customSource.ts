@@ -14,9 +14,22 @@ import type { SharePayload, ShareableAnnotation } from './sharing';
 const DRAFT_PREFIX = 'plannotator-share:draft:';
 const LAST_KEY = 'plannotator-share:last';
 
+/** The portal's base path (`/` at a domain root, `/repo/` on GitHub project pages). */
+export function portalBase(): string {
+  const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+  return base.endsWith('/') ? base : base + '/';
+}
+
+/** `/repo/example.com/a` with base `/repo/` -> `/example.com/a`. */
+export function stripBase(pathname: string, base = portalBase()): string {
+  if (base === '/') return pathname;
+  if (pathname === base.slice(0, -1)) return '/';
+  return pathname.startsWith(base) ? '/' + pathname.slice(base.length) : pathname;
+}
+
 /** `/example.com/a/b.json` or `/https://example.com/a` -> the URL to fetch, else null. */
-export function sourceUrlFromLocation(loc: { pathname: string; search: string }): string | null {
-  const path = loc.pathname;
+export function sourceUrlFromLocation(loc: { pathname: string; search: string }, base = portalBase()): string | null {
+  const path = stripBase(loc.pathname, base);
   if (path === '/' || /^\/p\/[A-Za-z0-9]{6,16}$/.test(path) || path.startsWith('/assets/')) return null;
   let rest = path.slice(1);
   let scheme = 'https';

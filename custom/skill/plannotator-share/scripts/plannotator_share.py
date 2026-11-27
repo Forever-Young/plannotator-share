@@ -54,6 +54,21 @@ def portal_source_link(portal, url):
     return "%s/%s%s%s%s" % (portal.rstrip("/"), prefix, u.netloc, u.path, "?" + u.query if u.query else "")
 
 
+def cors_problem(url, portal):
+    """None when the portal's origin may read `url` from browser JS; else a short reason."""
+    o = urllib.parse.urlsplit(portal)
+    origin = "%s://%s" % (o.scheme, o.netloc)
+    req = urllib.request.Request(url, method="HEAD", headers={"Origin": origin, "User-Agent": "plannotator-share/1"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            allow = r.headers.get("Access-Control-Allow-Origin")
+    except Exception as e:  # unreachable or an error status
+        return "could not check CORS (%s)" % e
+    if allow in ("*", origin):
+        return None
+    return "the host sends no Access-Control-Allow-Origin for %s, so the portal cannot read it; allow GET from that origin in the bucket's CORS settings" % origin
+
+
 def export(path, upload, portal=None, max_hash_bytes=MAX_HASH_BYTES):
     cfg = config()
     portal = portal or cfg["portal"]
@@ -67,13 +82,22 @@ def export(path, upload, portal=None, max_hash_bytes=MAX_HASH_BYTES):
             "Document too large for a self-contained link (%d bytes) and no upload command is set. "
             "Set PLANNOTATOR_SHARE_UPLOAD_CMD or ~/.config/plannotator-share/config.json." % len(link)
         )
+    if portal.rstrip("/") == DEFAULT_PORTAL:
+        raise SystemExit(
+            "Linking to an uploaded file needs a portal that can open source URLs (the public "
+            "share.plannotator.ai cannot). Set PLANNOTATOR_SHARE_PORTAL or \"portal\" in the config."
+        )
     out = subprocess.run(shlex.split(cfg["upload_cmd"]) + [path], capture_output=True, text=True)
     if out.returncode != 0:
         raise SystemExit("upload command failed: " + out.stderr.strip()[:300])
     lines = [l for l in out.stdout.splitlines() if l.strip()]
     if not lines:
         raise SystemExit("upload command printed nothing")
-    return portal_source_link(portal, lines[-1].strip())
+    url = lines[-1].strip()
+    problem = cors_problem(url, portal)
+    if problem:
+        print("warning: " + problem, file=sys.stderr)
+    return portal_source_link(portal, url)
 
 
 def _quote(text, limit=300):
@@ -116,7 +140,7 @@ def import_answer(arg):
             return render(decode(frag))
         if urllib.parse.urlsplit(text).path.startswith("/p/"):
             raise SystemExit("Encrypted short link: open it in the portal and use Export > Annotations to copy the text.")
-        with urllib.request.urlopen(text, timeout=30) as r:
+        with urllib.request.urlopen(urllib.request.Request(text, headers={"User-Agent": "plannotator-share/1"}), timeout=30) as r:
             text = r.read().decode("utf-8")
     if text.startswith("{"):
         try:

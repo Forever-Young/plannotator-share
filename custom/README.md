@@ -12,10 +12,19 @@ for a personal share portal. Branch `custom`; upstream `main` is untouched.
      keyed by the source URL or by a hash of a share link. A reload restores them.
   3. A bare visit to the portal root reopens the last document.
 - `custom/skill/plannotator-share/`: skill and script that export a file as a link and import answers.
+- `apps/portal/Landing.tsx`: start page at the portal root (paste a link, share link, JSON or text; choose or drop a file;
+  a copyable prompt that lets any agent make a link and read the answer with no extra tools). `?new` shows it again.
+  Drive/Dropbox/OneDrive links get an explanation instead of a fetch: those hosts block cross-origin reads.
+- `PORTAL_BASE=/repo/` at build time hosts the portal under a sub-path (GitHub project pages).
 - `custom/e2e/`: `serve.py` (static portal with SPA fallback plus a CORS document host) and
-  `autosave.mjs` (Playwright check: add a global comment, reload, it must survive).
+  `autosave.mjs` and `landing.mjs` (Playwright checks: annotate, reload, the comment must survive; paste box; links).
+
+CORS: a document host must send `Access-Control-Allow-Origin` for the portal's origin (GET only). On S3-compatible
+storage that is a bucket CORS rule; on a CDN a response header rule.
 
 ## Build and host
+
+    custom/build-pages.sh [/sub-path/]   # -> custom/site/, ready for GitHub Pages or Cloudflare Pages
 
     bun install --frozen-lockfile
     bun run build:portal        # output: apps/portal/dist/

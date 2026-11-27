@@ -16,7 +16,8 @@ Two jobs, both done by `scripts/plannotator_share.py` (standard library only).
    - Small document: prints a self-contained `https://<portal>/#<payload>` link.
    - Large document or `--upload`: runs the configured upload command and prints
      `https://<portal>/<host>/<path>`; the portal fetches that URL and shows it.
-3. Give the user the link, ready to paste into a message.
+3. Give the user the link, ready to paste into a message. If the script prints a `warning:` about CORS,
+   say so: the portal cannot read that file until the host allows the portal's origin.
 
 Configuration (environment or `~/.config/plannotator-share/config.json`):
 `PLANNOTATOR_SHARE_PORTAL` (the user's portal, default the public one) and

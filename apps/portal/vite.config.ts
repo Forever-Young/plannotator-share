@@ -37,6 +37,8 @@ function faviconPlugin(): Plugin {
 }
 
 export default defineConfig({
+  // Custom: PORTAL_BASE=/repo/ for hosting under a sub-path (GitHub project pages).
+  base: process.env.PORTAL_BASE || '/',
   server: {
     port: 3001,
     host: '0.0.0.0',

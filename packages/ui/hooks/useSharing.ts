@@ -24,7 +24,7 @@ import {
   createShortShareUrl,
   loadFromPasteId,
 } from '../utils/sharing';
-import { hashKey, loadDraft, loadLastSession, payloadFromBody, saveDraft, saveLastSession, sourceUrlFromLocation } from '../utils/customSource';
+import { hashKey, stripBase, loadDraft, loadLastSession, payloadFromBody, saveDraft, saveLastSession, sourceUrlFromLocation } from '../utils/customSource';
 
 export interface ImportResult {
   success: boolean;
@@ -271,7 +271,7 @@ export function useSharing(
       // Not a share payload — leave it for Viewer to scroll to (or ignore).
       if (!looksLikeSharePayload(hash)) {
         // Custom: a bare visit reopens the last document with its autosaved annotations.
-        if (window.location.pathname === '/' && !hash) {
+        if (stripBase(window.location.pathname) === '/' && !hash && !window.location.search.includes('new')) {
           const last = loadLastSession();
           if (last) {
             applyCustomPayload(last.payload, last.key);
