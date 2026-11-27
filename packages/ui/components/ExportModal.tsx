@@ -415,7 +415,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               </div>}
 
               <p className="text-xs text-muted-foreground">
-                Anyone with the full link can view the shared content, including services used to send the link. Hosted short-link ciphertext expires after 7 days.
+                Anyone with the full link can view the shared content, including services used to send the link.{onGenerateShortUrl ? ' Hosted short-link ciphertext expires after 7 days.' : ''}
               </p>
             </div>
           ) : activeTab === 'notes' && showNotesTab ? (

@@ -15,12 +15,12 @@ It is a self-hosted build of the share portal of [Plannotator](https://github.co
   copy your result from **Export**, the page offers to clear the saved copy.
 - **Several documents at once.** A link to a `bundle.json` opens a set of files as tabs. Markdown, text and HTML can be
   annotated; PDFs and images are shown read-only. **Export all** copies every document's notes in one block.
-- **Copy the result back.** Use **Export → Annotations** (readable text) or **Export → Share** (a link) and send it to
+- **Copy the result back.** Use **Export → Annotations** (readable text) or **Export → Share** (a link that holds the document and your notes after the `#`, so it works for documents up to a few hundred KB; there is no short-link service) and send it to
   whoever asked for the review.
 - **Works with any AI agent.** The start page has a prompt that teaches an agent to build a link from a Markdown file
   and to read your answer; short documents fit in the link itself (`https://plan.f-y.name/#…`).
 
-The page runs entirely in your browser. It does not upload your document or notes anywhere.
+The page runs entirely in your browser. It does not upload your document or notes anywhere: a share link keeps them in the address itself, and the hosted short-link service of the original is switched off. It only fetches a document when you open a link to one.
 
 This is an independent project and is not affiliated with or endorsed by the Plannotator authors.
 Everything outside `custom/` and the marked `Custom:` changes is upstream code; see `README.upstream.md`.

@@ -122,6 +122,8 @@ export function useSharing(
   /** Render kind of the shared document; `asciidoc` travels as `r: 'asciidoc'`. */
   renderAs?: DocumentRenderAs,
 ): UseSharingResult {
+  // Custom: links made here open on this site, not on the upstream portal.
+  shareBaseUrl = shareBaseUrl ?? (typeof window !== 'undefined' ? window.location.origin + portalBase().replace(/\/$/, '') : undefined);
   const [isSharedSession, setIsSharedSession] = useState(false);
   const [isLoadingShared, setIsLoadingShared] = useState(true);
   const [shareUrl, setShareUrl] = useState('');
@@ -491,6 +493,11 @@ export function useSharing(
    */
   const generateShortUrl = useCallback(async (): Promise<string | null> => {
     if (!markdown && !rawHtml) return null;
+    // Custom: this site never uploads to the hosted paste service; nothing leaves the browser.
+    if (!pasteApiUrl) {
+      setShortUrlError('Short links are not available on this site. Use the full link, or host the file and open its link.');
+      return null;
+    }
 
     setIsGeneratingShortUrl(true);
     setShortUrlError('');

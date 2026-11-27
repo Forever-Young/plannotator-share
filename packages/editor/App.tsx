@@ -1,3 +1,4 @@
+// Modified from upstream Plannotator (see custom/CHANGES.md): short links only with a paste service.
 // Eager renderer registration (side-effect imports, evaluated before every
 // other module below). These keep Plannotator's first paint and identity
 // minting byte-identical now that @plannotator/ui loads KaTeX and the username
@@ -8329,7 +8330,7 @@ const App: React.FC = () => {
           shortShareUrl={shortShareUrl}
           isGeneratingShortUrl={isGeneratingShortUrl}
           shortUrlError={shortUrlError}
-          onGenerateShortUrl={generateShortUrl}
+          onGenerateShortUrl={pasteApiUrl ? generateShortUrl : undefined} // Custom: no hosted paste service
           annotationsOutput={
             // Computed only while the modal is open: composeFeedback runs a
             // unified diff when edits exist — not per-render work.
