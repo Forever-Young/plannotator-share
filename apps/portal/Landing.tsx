@@ -4,7 +4,10 @@
  * a payload or plain text, or a file, and hands it to the editor.
  */
 import React, { useMemo, useRef, useState } from 'react';
-import { hashKey, loadLastSession, payloadFromBody, portalBase, saveLastSession } from '@plannotator/ui/utils/customSource';
+import {
+  documentTitle, hashKey, libraryList, libraryRemove, libraryUpsert, loadDocBody, payloadFromBody, portalBase, portalPathForUrl,
+  saveDocBody, type LibraryEntry,
+} from '@plannotator/ui/utils/customSource';
 
 const BLOCKED_HOSTS = /(^|\.)(drive\.google\.com|docs\.google\.com|dropbox\.com|onedrive\.live\.com|1drv\.ms)$/i;
 
@@ -12,7 +15,8 @@ export function shouldShowLanding(): boolean {
   const base = portalBase();
   const atRoot = window.location.pathname === base || window.location.pathname === base.slice(0, -1);
   if (!atRoot || window.location.hash.length > 1) return false;
-  return window.location.search.includes('new') || !loadLastSession();
+  const params = new URLSearchParams(window.location.search);
+  return !params.has('open') && !params.has('url');
 }
 
 function agentPrompt(portal: string): string {
@@ -35,7 +39,8 @@ export function Landing(): React.ReactElement {
   const base = portalBase();
   const portal = useMemo(() => window.location.origin + base, [base]);
   const [text, setText] = useState('');
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState<React.ReactNode>('');
+  const [library, setLibrary] = useState<LibraryEntry[]>(() => libraryList());
   const [copied, setCopied] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -59,24 +64,43 @@ export function Landing(): React.ReactElement {
       if (frag.length >= 30 && /^[A-Za-z0-9_-]+$/.test(frag)) return go(`${base}#${frag}`);
       if (BLOCKED_HOSTS.test(url.hostname)) {
         return setMessage(
-          'This host does not let other web pages read its files. Download the file and drop it here, or paste its text.',
+          <>
+            This host does not let other web pages read its files.{' '}
+            <a href={value} target="_blank" rel="noopener noreferrer">Open the link</a>, download the file, then drop it
+            here or paste its text.
+          </>,
         );
       }
-      const scheme = url.protocol === 'http:' ? 'http://' : '';
-      return go(`${base}${scheme}${url.host}${url.pathname}${url.search}`);
+      return go(portalPathForUrl(value, base));
     }
     if (/^[A-Za-z0-9_-]{30,}$/.test(value)) return go(`${base}#${value}`);
     const payload = payloadFromBody(value, name || 'pasted.md');
     const key = `paste:${hashKey(value)}`;
-    saveLastSession({ key, payload });
-    if (loadLastSession()?.key !== key) {
+    if (!saveDocBody(key, payload)) {
       return setMessage('The browser could not keep this much text. Host the file and open its link instead.');
     }
-    go(base);
+    libraryUpsert({ key, kind: 'paste', title: documentTitle(payload, name || 'Pasted text'), updatedAt: Date.now() });
+    go(`${base}?open=${encodeURIComponent(key)}`);
   };
 
   const onFile = async (file: File | undefined) => {
     if (file) openText(await file.text(), file.name);
+  };
+
+  const openEntry = (e: LibraryEntry) => {
+    if (e.kind === 'url' && e.source) return go(portalPathForUrl(e.source, base));
+    if (!loadDocBody(e.key)) {
+      libraryRemove(e.key);
+      setLibrary(libraryList());
+      return setMessage('That document is no longer saved in this browser, so it was removed from the list.');
+    }
+    go(`${base}?open=${encodeURIComponent(e.key)}`);
+  };
+  const removeEntry = (e: LibraryEntry) => {
+    const exported = e.exportedAt ? '' : ' It has not been exported yet.';
+    if (!window.confirm(`Remove "${e.title}" and its annotations from this browser?${exported}`)) return;
+    libraryRemove(e.key);
+    setLibrary(libraryList());
   };
 
   const prompt = agentPrompt(portal);
@@ -105,6 +129,28 @@ export function Landing(): React.ReactElement {
           Open a document, mark it up with comments, deletions and global comments, and copy the result back.
           Everything stays in your browser; your annotations are saved as you type.
         </p>
+
+        {library.length > 0 && (
+          <section aria-label="Your documents">
+            <h2>Your documents</h2>
+            <p className="hint">Saved in this browser only. Annotations are kept as you type.</p>
+            <ul className="lib">
+              {library.map((e) => (
+                <li key={e.key}>
+                  <button className="open" onClick={() => openEntry(e)}>
+                    <strong>{e.title}</strong>
+                    <span className="meta">
+                      {e.kind === 'url' ? 'link' : e.kind === 'hash' ? 'share link' : 'pasted'} ·{' '}
+                      {e.annotationCount} annotation{e.annotationCount === 1 ? '' : 's'} · {new Date(e.updatedAt).toLocaleString()}
+                      {e.exportedAt ? ' · exported' : ''}
+                    </span>
+                  </button>
+                  <button className="del" onClick={() => removeEntry(e)} aria-label={`Remove ${e.title}`}>Remove</button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <label htmlFor="src">Paste a link, a share link, JSON or the document text</label>
         <textarea
@@ -157,6 +203,12 @@ const CSS = `
 .landing button{padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--fg);font:inherit;cursor:pointer}
 .landing button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .landing .hint{color:var(--muted);font-size:13px}.landing .msg{color:#c2410c;margin:10px 0 0}
+.landing .lib{list-style:none;margin:8px 0 28px;padding:0;display:grid;gap:8px}
+.landing .lib li{display:flex;gap:8px}
+.landing .lib .open{flex:1;text-align:left;display:flex;flex-direction:column;gap:2px;min-width:0}
+.landing .lib .open strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.landing .lib .meta{color:var(--muted);font-size:12.5px}
+.landing .msg a{color:var(--accent)}
 .landing code{background:var(--code);padding:1px 5px;border-radius:4px;word-break:break-all}
 .landing pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;white-space:pre-wrap;font:12.5px/1.5 ui-monospace,monospace}
 `;

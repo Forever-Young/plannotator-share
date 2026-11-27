@@ -24,7 +24,10 @@ import {
   createShortShareUrl,
   loadFromPasteId,
 } from '../utils/sharing';
-import { hashKey, stripBase, loadDraft, loadLastSession, payloadFromBody, saveDraft, saveLastSession, sourceUrlFromLocation } from '../utils/customSource';
+import {
+  documentTitle, hashKey, isRemoved, libraryList, libraryUpsert, loadDocBody, loadDraft, payloadFromBody,
+  portalBase, saveDocBody, saveDraft, setCurrentDocument, sourceUrlFromLocation, stripBase, type LibraryEntry,
+} from '../utils/customSource';
 
 export interface ImportResult {
   success: boolean;
@@ -130,6 +133,7 @@ export function useSharing(
   const [shareLoadError, setShareLoadError] = useState('');
   // Custom: key of the document whose annotations are autosaved to localStorage.
   const [autosaveKey, setAutosaveKey] = useState<string | null>(null);
+  const keepOpenKeyRef = useRef<string | null>(null);
   // Identity token for in-flight share requests: a new token invalidates any
   // response still on the wire. Content inputs only — resolveRawHtmlForShare
   // is deliberately NOT a dependency: its identity changes when it caches the
@@ -162,7 +166,7 @@ export function useSharing(
     try {
       // Custom: show a document and restore its autosaved annotations. The
       // browser's own copy wins over the annotations the source carries.
-      const applyCustomPayload = (payload: SharePayload, key: string) => {
+      const applyCustomPayload = (payload: SharePayload, key: string, meta: Pick<LibraryEntry, 'kind' | 'source'>) => {
         const draft = loadDraft(key);
         const annotationsIn = draft ? draft.a : payload.a;
         const globalsIn = draft ? draft.g : payload.g;
@@ -185,6 +189,15 @@ export function useSharing(
         setPendingSharedAnnotations(restored);
         setIsSharedSession(true);
         setAutosaveKey(key);
+        libraryUpsert({
+          key,
+          kind: meta.kind,
+          source: meta.source,
+          title: documentTitle(payload, meta.source ?? key),
+          updatedAt: Date.now(),
+          annotationCount: restored.length + (parsedGlobals.length ? 1 : 0),
+        });
+        setCurrentDocument(key);
         onSharedLoad?.();
       };
 
@@ -204,7 +217,7 @@ export function useSharing(
         }
         const body = await response.text();
         const payload = payloadFromBody(body, sourceUrl, response.headers.get('content-type') ?? '');
-        applyCustomPayload(payload, sourceUrl);
+        applyCustomPayload(payload, sourceUrl, { kind: 'url', source: sourceUrl });
         return true;
       }
 
@@ -270,13 +283,16 @@ export function useSharing(
 
       // Not a share payload — leave it for Viewer to scroll to (or ignore).
       if (!looksLikeSharePayload(hash)) {
-        // Custom: a bare visit reopens the last document with its autosaved annotations.
-        if (stripBase(window.location.pathname) === '/' && !hash && !window.location.search.includes('new')) {
-          const last = loadLastSession();
-          if (last) {
-            applyCustomPayload(last.payload, last.key);
+        // Custom: `?open=<key>` reopens a document from this browser's library.
+        if (stripBase(window.location.pathname) === '/' && !hash) {
+          const openKey = new URLSearchParams(window.location.search).get('open');
+          const body = openKey ? loadDocBody(openKey) : null;
+          if (openKey && body) {
+            const entry = libraryList().find((e) => e.key === openKey);
+            applyCustomPayload(body, openKey, { kind: entry?.kind ?? 'paste', source: entry?.source });
             return true;
           }
+          if (openKey) setShareLoadError('That document is no longer saved in this browser.');
         }
         return false;
       }
@@ -324,16 +340,28 @@ export function useSharing(
           setGlobalAttachments(draftGlobals);
           setSharedGlobalAttachments(draftGlobals.length ? draftGlobals : null);
         }
-        saveLastSession({ key: customKey, payload: { ...payload, a: [], g: undefined } });
+        saveDocBody(customKey, { ...payload, a: [], g: undefined });
+        libraryUpsert({
+          key: customKey,
+          kind: 'hash',
+          title: documentTitle(payload, 'Shared document'),
+          updatedAt: Date.now(),
+          annotationCount: payload.a.length + (payload.g?.length ? 1 : 0),
+        });
+        setCurrentDocument(customKey);
         setAutosaveKey(customKey);
+        keepOpenKeyRef.current = customKey;
 
         // Clear the hash from URL to prevent re-loading on refresh
         // but keep the state in memory
         window.history.replaceState(
           {},
           '',
-          window.location.pathname
+          keepOpenKeyRef.current
+            ? `${portalBase()}?open=${encodeURIComponent(keepOpenKeyRef.current)}` // Custom: a reload reopens it from the library
+            : window.location.pathname,
         );
+        keepOpenKeyRef.current = null;
 
         return true;
       }
@@ -353,11 +381,13 @@ export function useSharing(
   // Custom: autosave annotations to the browser as they change.
   const latestDraftRef = useRef<{ key: string; a: ShareableAnnotation[]; g?: ReturnType<typeof toShareableImages> } | null>(null);
   useEffect(() => {
-    if (!autosaveKey) return;
+    if (!autosaveKey || isRemoved(autosaveKey)) return;
     const snapshot = { key: autosaveKey, a: toShareable(annotations), g: toShareableImages(globalAttachments) };
     latestDraftRef.current = snapshot;
     const timer = window.setTimeout(() => {
+      if (isRemoved(snapshot.key)) return;
       saveDraft(snapshot.key, { a: snapshot.a, g: snapshot.g, t: Date.now() });
+      libraryUpsert({ key: snapshot.key, updatedAt: Date.now(), annotationCount: snapshot.a.length + (snapshot.g?.length ? 1 : 0) });
       latestDraftRef.current = null;
     }, 400);
     return () => window.clearTimeout(timer);
@@ -365,7 +395,7 @@ export function useSharing(
   useEffect(() => {
     const flush = () => {
       const pending = latestDraftRef.current;
-      if (pending) saveDraft(pending.key, { a: pending.a, g: pending.g, t: Date.now() });
+      if (pending && !isRemoved(pending.key)) saveDraft(pending.key, { a: pending.a, g: pending.g, t: Date.now() });
     };
     window.addEventListener('pagehide', flush);
     document.addEventListener('visibilitychange', flush);

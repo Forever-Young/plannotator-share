@@ -10,14 +10,22 @@ for a personal share portal. Branch `custom`; upstream `main` is untouched.
      The host must send CORS headers.
   2. Autosave: annotations are written to localStorage 400 ms after each change (and on page hide),
      keyed by the source URL or by a hash of a share link. A reload restores them.
-  3. A bare visit to the portal root reopens the last document.
+  3. A library of opened documents (see below).
+  4. `/?url=<encoded url>` is the same as `/<host>/<path>`, and the source URL's own query string is kept.
 - `custom/skill/plannotator-share/`: skill and script that export a file as a link and import answers.
-- `apps/portal/Landing.tsx`: start page at the portal root (paste a link, share link, JSON or text; choose or drop a file;
-  a copyable prompt that lets any agent make a link and read the answer with no extra tools). `?new` shows it again.
+- `apps/portal/Landing.tsx`: start page at the portal root: your documents (library), then a paste box (link, share
+  link, JSON or text; choose or drop a file) and a copyable prompt that lets any agent make a link and read the answer
+  with no extra tools.
+- Library (`customSource.ts`, localStorage): every opened document is listed with title, source, annotation count and
+  time. Pasted and share-link documents keep their text in the browser (`?open=<key>` reopens one; a reload keeps
+  working); link documents keep annotations only and are refetched. Nothing is removed unless you confirm: Remove on the
+  start page, or the prompt after the first copy from Export (marks the entry exported; OK removes the saved copy,
+  Cancel keeps it). When the browser is full, the oldest exported entries go first. `ExportModal.tsx` has a one-line hook.
+  Only copies from the Export dialog count; "Copy Share Link" in the Options menu does not mark an entry.
   Drive/Dropbox/OneDrive links get an explanation instead of a fetch: those hosts block cross-origin reads.
 - `PORTAL_BASE=/repo/` at build time hosts the portal under a sub-path (GitHub project pages).
 - `custom/e2e/`: `serve.py` (static portal with SPA fallback plus a CORS document host) and
-  `autosave.mjs` and `landing.mjs` (Playwright checks: annotate, reload, the comment must survive; paste box; links).
+  `autosave.mjs` and `landing.mjs` (Playwright checks: annotate, reload, library, export prompt, paste box, links, Drive message).
 
 CORS: a document host must send `Access-Control-Allow-Origin` for the portal's origin (GET only). On S3-compatible
 storage that is a bucket CORS rule; on a CDN a response header rule.

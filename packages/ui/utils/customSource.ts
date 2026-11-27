@@ -5,14 +5,14 @@
  *    `https://<host>/<path>` and show it. The body may be a share payload
  *    (`{ p, a, g?, h?, r? }`), a JSON object with a `markdown` string, an HTML
  *    file (by extension or content type) or plain Markdown/text.
- * 2. Browser autosave: annotations are kept in localStorage per source, so a
- *    reload or a closed tab loses nothing, and the last opened document can be
- *    reopened from the bare portal address.
+ * 2. Browser autosave and a small library: annotations are kept in localStorage per
+ *    document, and every opened document is listed on the start page.
  */
 import type { SharePayload, ShareableAnnotation } from './sharing';
 
 const DRAFT_PREFIX = 'plannotator-share:draft:';
-const LAST_KEY = 'plannotator-share:last';
+const DOC_PREFIX = 'plannotator-share:doc:';
+const LIB_KEY = 'plannotator-share:lib:v1';
 
 /** The portal's base path (`/` at a domain root, `/repo/` on GitHub project pages). */
 export function portalBase(): string {
@@ -30,7 +30,12 @@ export function stripBase(pathname: string, base = portalBase()): string {
 /** `/example.com/a/b.json` or `/https://example.com/a` -> the URL to fetch, else null. */
 export function sourceUrlFromLocation(loc: { pathname: string; search: string }, base = portalBase()): string | null {
   const path = stripBase(loc.pathname, base);
-  if (path === '/' || /^\/p\/[A-Za-z0-9]{6,16}$/.test(path) || path.startsWith('/assets/')) return null;
+  if (path === '/') {
+    // `/?url=https%3A%2F%2Fhost%2Fpath` is the same as `/host/path`.
+    const param = new URLSearchParams(loc.search).get('url');
+    return param && /^https?:\/\//i.test(param) ? param : null;
+  }
+  if ( /^\/p\/[A-Za-z0-9]{6,16}$/.test(path) || path.startsWith('/assets/')) return null;
   let rest = path.slice(1);
   let scheme = 'https';
   const withScheme = rest.match(/^(https?):\/{1,2}(.+)$/);
@@ -124,26 +129,134 @@ export function hashKey(text: string): string {
   return `hash:${text.length}:${h.toString(16)}`;
 }
 
-export interface LastSession {
-  key: string;
-  payload: SharePayload;
+/** The portal address that opens a source URL: `https://h/p?q` -> `<base>h/p?q`. */
+export function portalPathForUrl(url: string, base = portalBase()): string {
+  const u = new URL(url);
+  return `${base}${u.protocol === 'http:' ? 'http://' : ''}${u.host}${u.pathname}${u.search}`;
 }
 
-export function saveLastSession(session: LastSession): void {
+// ---- library ---------------------------------------------------------------
+
+export interface LibraryEntry {
+  key: string;
+  title: string;
+  kind: 'url' | 'paste' | 'hash';
+  source?: string; // the fetch URL for kind 'url'
+  createdAt: number;
+  updatedAt: number;
+  annotationCount: number;
+  exportedAt?: number;
+}
+
+export function documentTitle(payload: SharePayload, fallback: string): string {
+  const text = payload.p || '';
+  const heading = text.match(/^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/m);
+  const line = heading ? heading[1] : text.split('\n').find((l) => l.trim()) || '';
+  if (!line && payload.h) {
+    const t = payload.h.match(/<title[^>]*>([^<]*)<\/title>/i);
+    if (t && t[1].trim()) return t[1].trim().slice(0, 80);
+  }
+  return (line.trim() || fallback).slice(0, 80);
+}
+
+export function libraryList(): LibraryEntry[] {
   try {
-    storage()?.setItem(LAST_KEY, JSON.stringify(session));
+    const raw = storage()?.getItem(LIB_KEY);
+    const list = raw ? (JSON.parse(raw) as LibraryEntry[]) : [];
+    return Array.isArray(list) ? [...list].sort((a, b) => b.updatedAt - a.updatedAt) : [];
   } catch {
-    /* too large to keep: fine */
+    return [];
   }
 }
 
-export function loadLastSession(): LastSession | null {
+function writeLibrary(list: LibraryEntry[]): void {
   try {
-    const raw = storage()?.getItem(LAST_KEY);
-    if (!raw) return null;
-    const data = JSON.parse(raw) as LastSession;
-    return data && typeof data.key === 'string' && data.payload ? data : null;
+    storage()?.setItem(LIB_KEY, JSON.stringify(list));
+  } catch {
+    /* best effort */
+  }
+}
+
+/** Add or update an entry; fields not given are kept. */
+export function libraryUpsert(entry: Partial<LibraryEntry> & { key: string }): void {
+  const list = libraryList();
+  const at = list.findIndex((e) => e.key === entry.key);
+  const now = Date.now();
+  if (at >= 0) list[at] = { ...list[at], ...entry };
+  else list.push({ title: entry.key, kind: 'paste', createdAt: now, updatedAt: now, annotationCount: 0, ...entry });
+  writeLibrary(list);
+}
+
+export function saveDocBody(key: string, payload: SharePayload): boolean {
+  const body = JSON.stringify({ ...payload, a: payload.a ?? [] });
+  const trySave = () => {
+    try {
+      storage()?.setItem(DOC_PREFIX + key, body);
+      return storage()?.getItem(DOC_PREFIX + key) === body;
+    } catch {
+      return false;
+    }
+  };
+  if (trySave()) return true;
+  // Out of room: drop the oldest documents that were already exported, one at a time.
+  const exported = libraryList().filter((e) => e.exportedAt && e.kind !== 'url' && e.key !== key).reverse();
+  for (const e of exported) {
+    libraryRemove(e.key);
+    if (trySave()) return true;
+  }
+  return false;
+}
+
+export function loadDocBody(key: string): SharePayload | null {
+  try {
+    const raw = storage()?.getItem(DOC_PREFIX + key);
+    return raw ? (JSON.parse(raw) as SharePayload) : null;
   } catch {
     return null;
   }
+}
+
+export function libraryRemove(key: string): void {
+  writeLibrary(libraryList().filter((e) => e.key !== key));
+  try {
+    storage()?.removeItem(DOC_PREFIX + key);
+    storage()?.removeItem(DRAFT_PREFIX + key);
+  } catch {
+    /* ignore */
+  }
+  removedKeys.add(key);
+}
+
+// ---- the document that is open now ------------------------------------------
+
+let currentKey: string | null = null;
+const removedKeys = new Set<string>();
+
+export function setCurrentDocument(key: string | null): void {
+  currentKey = key;
+}
+
+/** Autosave must not bring back a document the person chose to clear. */
+export function isRemoved(key: string): boolean {
+  return removedKeys.has(key);
+}
+
+/**
+ * Called by the Export modal after a successful copy. The first time for a document it marks
+ * the entry as exported and asks whether to clear the saved copy; returns true when cleared.
+ */
+export function noteExported(): boolean {
+  if (!currentKey) return false;
+  const entry = libraryList().find((e) => e.key === currentKey);
+  if (!entry || entry.exportedAt) return false;
+  libraryUpsert({ key: currentKey, exportedAt: Date.now() });
+  const clear = window.confirm(
+    'Copied. This document and its annotations are also saved in this browser.\n\n' +
+      'OK = remove the saved copy now.\nCancel = keep it (you can remove it later from the start page).',
+  );
+  if (clear) {
+    libraryRemove(currentKey);
+    window.location.href = portalBase();
+  }
+  return clear;
 }

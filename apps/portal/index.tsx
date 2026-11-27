@@ -24,7 +24,7 @@ if (shouldShowLanding()) {
       </RegionBoundary>
       {/* Custom: a way back to the start page. */}
       <a
-        href={`${portalBase()}?new`}
+        href={portalBase()}
         style={{ position: 'fixed', left: 12, bottom: 12, zIndex: 40, fontSize: 12, opacity: 0.6, color: 'inherit' }}
       >
         Open another

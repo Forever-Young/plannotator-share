@@ -13,6 +13,7 @@ import { getOctarineSettings } from '../utils/octarine';
 import { getNotionParentPageId, isNotionAvailable } from '../utils/notion';
 import { wrapFeedbackForAgent } from '../utils/parser';
 import { copyTextToClipboard } from '../utils/clipboard';
+import { noteExported } from '../utils/customSource';
 import { noteServerSessionMismatch, withServerSession } from '../utils/serverSession';
 import { OverlayScrollArea } from './OverlayScrollArea';
 
@@ -140,6 +141,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     if (await copyTextToClipboard(text)) {
       setCopied(which);
       setTimeout(() => setCopied(false), 2000);
+      noteExported(); // Custom: mark the document exported and offer to clear its saved copy
     } else {
       console.error('Failed to copy');
     }

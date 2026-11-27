@@ -26,6 +26,10 @@ class Roundtrip(unittest.TestCase):
         self.assertIn("Global comment: ok", ps.import_answer(frag))
         self.assertEqual(ps.import_answer("some copied annotation text"), "some copied annotation text")
 
+    def test_import_link_with_query_string(self):
+        frag = ps.encode({"p": "doc", "a": [["G", "ok", None]]})
+        self.assertIn("Global comment: ok", ps.import_answer("https://p.example/repo/?utm=1#" + frag + "?cb=1"))
+
     def test_export_small_and_upload(self):
         with tempfile.TemporaryDirectory() as d:
             f = os.path.join(d, "doc.md"); open(f, "w").write("# Doc")

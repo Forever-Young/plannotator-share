@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { hashKey, payloadFromBody, sourceUrlFromLocation } from './customSource';
+import {
+  documentTitle, hashKey, isRemoved, libraryList, libraryRemove, libraryUpsert, loadDocBody, loadDraft, payloadFromBody,
+  saveDocBody, saveDraft, sourceUrlFromLocation,
+} from './customSource';
 
 const loc = (pathname: string, search = '') => ({ pathname, search });
 
@@ -48,4 +51,43 @@ describe('payloadFromBody', () => {
 test('hashKey is stable and distinguishes inputs', () => {
   expect(hashKey('abc')).toBe(hashKey('abc'));
   expect(hashKey('abc')).not.toBe(hashKey('abd'));
+});
+
+describe('url query parameter', () => {
+  test('/?url= opens that URL, only at the root', () => {
+    expect(sourceUrlFromLocation(loc('/', '?url=https%3A%2F%2Fh.example.com%2Fa.md%3Fx%3D1'))).toBe('https://h.example.com/a.md?x=1');
+    expect(sourceUrlFromLocation(loc('/', '?url=javascript:alert(1)'))).toBeNull();
+    expect(sourceUrlFromLocation(loc('/', '?open=k'))).toBeNull();
+  });
+  test('sub-path base is stripped', () => {
+    expect(sourceUrlFromLocation(loc('/repo/h.example.com/a.md'), '/repo/')).toBe('https://h.example.com/a.md');
+    expect(sourceUrlFromLocation(loc('/repo/'), '/repo/')).toBeNull();
+  });
+});
+
+describe('library', () => {
+  const mem = new Map<string, string>();
+  (globalThis as any).window = {
+    localStorage: { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) },
+  };
+  test('title comes from the first heading, then the first line', () => {
+    expect(documentTitle({ p: '\n## My title ##\n\ntext', a: [] }, 'x')).toBe('My title');
+    expect(documentTitle({ p: 'plain first line\nsecond', a: [] }, 'x')).toBe('plain first line');
+    expect(documentTitle({ p: '', a: [] }, 'fallback')).toBe('fallback');
+  });
+  test('upsert keeps fields, list is newest first, remove clears body and draft', () => {
+    libraryUpsert({ key: 'a', title: 'A', kind: 'paste', updatedAt: 1 });
+    libraryUpsert({ key: 'b', title: 'B', kind: 'url', updatedAt: 5 });
+    libraryUpsert({ key: 'a', annotationCount: 3 });
+    expect(libraryList().map((e) => e.key)).toEqual(['b', 'a']);
+    expect(libraryList().find((e) => e.key === 'a')).toMatchObject({ title: 'A', annotationCount: 3 });
+    saveDocBody('a', { p: 'body', a: [] });
+    saveDraft('a', { a: [], t: 1 });
+    expect(loadDocBody('a')?.p).toBe('body');
+    libraryRemove('a');
+    expect(loadDocBody('a')).toBeNull();
+    expect(loadDraft('a')).toBeNull();
+    expect(isRemoved('a')).toBe(true);
+    expect(libraryList().map((e) => e.key)).toEqual(['b']);
+  });
 });
