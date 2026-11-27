@@ -16,11 +16,15 @@ import {
   generateShareUrl,
   decompress,
   fromShareable,
+  toShareable,
+  toShareableImages,
+  type ShareableAnnotation,
   parseShareableImages,
   formatUrlSize,
   createShortShareUrl,
   loadFromPasteId,
 } from '../utils/sharing';
+import { hashKey, loadDraft, loadLastSession, payloadFromBody, saveDraft, saveLastSession, sourceUrlFromLocation } from '../utils/customSource';
 
 export interface ImportResult {
   success: boolean;
@@ -124,6 +128,8 @@ export function useSharing(
   const [pendingSharedAnnotations, setPendingSharedAnnotations] = useState<Annotation[] | null>(null);
   const [sharedGlobalAttachments, setSharedGlobalAttachments] = useState<ImageAttachment[] | null>(null);
   const [shareLoadError, setShareLoadError] = useState('');
+  // Custom: key of the document whose annotations are autosaved to localStorage.
+  const [autosaveKey, setAutosaveKey] = useState<string | null>(null);
   // Identity token for in-flight share requests: a new token invalidates any
   // response still on the wire. Content inputs only — resolveRawHtmlForShare
   // is deliberately NOT a dependency: its identity changes when it caches the
@@ -154,6 +160,54 @@ export function useSharing(
   // Load shared state from URL hash (or paste-service short URL)
   const loadFromHash = useCallback(async () => {
     try {
+      // Custom: show a document and restore its autosaved annotations. The
+      // browser's own copy wins over the annotations the source carries.
+      const applyCustomPayload = (payload: SharePayload, key: string) => {
+        const draft = loadDraft(key);
+        const annotationsIn = draft ? draft.a : payload.a;
+        const globalsIn = draft ? draft.g : payload.g;
+        if (payload.h && payload.r === 'html') {
+          setRawHtml?.(payload.h);
+          setShareHtml?.(payload.h);
+          setRenderAs?.('html');
+          setMarkdown('');
+        } else {
+          setMarkdown(payload.p);
+          setRenderAs?.(payload.r === 'asciidoc' ? 'asciidoc' : 'markdown');
+          setRawHtml?.('');
+          setShareHtml?.('');
+        }
+        const restored = fromShareable(annotationsIn, payload.d, payload.s);
+        setAnnotations(restored);
+        const parsedGlobals = parseShareableImages(globalsIn) ?? [];
+        setGlobalAttachments(parsedGlobals);
+        setSharedGlobalAttachments(parsedGlobals.length ? parsedGlobals : null);
+        setPendingSharedAnnotations(restored);
+        setIsSharedSession(true);
+        setAutosaveKey(key);
+        onSharedLoad?.();
+      };
+
+      // Custom: /<host>/<path> loads that URL.
+      const sourceUrl = sourceUrlFromLocation(window.location);
+      if (sourceUrl) {
+        let response: Response;
+        try {
+          response = await fetch(sourceUrl, { headers: { Accept: 'application/json, text/markdown, text/html, text/plain, */*' } });
+        } catch {
+          setShareLoadError(`Could not fetch ${sourceUrl}. The host may be down or may not allow this page to read it (CORS).`);
+          return false;
+        }
+        if (!response.ok) {
+          setShareLoadError(`Could not load ${sourceUrl}: the host answered ${response.status}.`);
+          return false;
+        }
+        const body = await response.text();
+        const payload = payloadFromBody(body, sourceUrl, response.headers.get('content-type') ?? '');
+        applyCustomPayload(payload, sourceUrl);
+        return true;
+      }
+
       // Check for short URL path pattern: /p/<id>
       const pathMatch = window.location.pathname.match(/^\/p\/([A-Za-z0-9]{6,16})$/);
       if (pathMatch) {
@@ -216,6 +270,14 @@ export function useSharing(
 
       // Not a share payload — leave it for Viewer to scroll to (or ignore).
       if (!looksLikeSharePayload(hash)) {
+        // Custom: a bare visit reopens the last document with its autosaved annotations.
+        if (window.location.pathname === '/' && !hash) {
+          const last = loadLastSession();
+          if (last) {
+            applyCustomPayload(last.payload, last.key);
+            return true;
+          }
+        }
         return false;
       }
 
@@ -250,6 +312,21 @@ export function useSharing(
         // Notify parent that we loaded from a share
         onSharedLoad?.();
 
+        // Custom: autosave under a key of this link and remember the document,
+        // because the hash is cleared below and a reload would lose it.
+        const customKey = hashKey(hash);
+        const draft = loadDraft(customKey);
+        if (draft) {
+          const fromDraft = fromShareable(draft.a, payload.d, payload.s);
+          setAnnotations(fromDraft);
+          setPendingSharedAnnotations(fromDraft);
+          const draftGlobals = parseShareableImages(draft.g) ?? [];
+          setGlobalAttachments(draftGlobals);
+          setSharedGlobalAttachments(draftGlobals.length ? draftGlobals : null);
+        }
+        saveLastSession({ key: customKey, payload: { ...payload, a: [], g: undefined } });
+        setAutosaveKey(customKey);
+
         // Clear the hash from URL to prevent re-loading on refresh
         // but keep the state in memory
         window.history.replaceState(
@@ -272,6 +349,31 @@ export function useSharing(
       return false;
     }
   }, [setMarkdown, setAnnotations, setGlobalAttachments, onSharedLoad, pasteApiUrl, setRawHtml, setShareHtml, setRenderAs]);
+
+  // Custom: autosave annotations to the browser as they change.
+  const latestDraftRef = useRef<{ key: string; a: ShareableAnnotation[]; g?: ReturnType<typeof toShareableImages> } | null>(null);
+  useEffect(() => {
+    if (!autosaveKey) return;
+    const snapshot = { key: autosaveKey, a: toShareable(annotations), g: toShareableImages(globalAttachments) };
+    latestDraftRef.current = snapshot;
+    const timer = window.setTimeout(() => {
+      saveDraft(snapshot.key, { a: snapshot.a, g: snapshot.g, t: Date.now() });
+      latestDraftRef.current = null;
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [autosaveKey, annotations, globalAttachments]);
+  useEffect(() => {
+    const flush = () => {
+      const pending = latestDraftRef.current;
+      if (pending) saveDraft(pending.key, { a: pending.a, g: pending.g, t: Date.now() });
+    };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', flush);
+    };
+  }, []);
 
   // Load from hash on mount
   useEffect(() => {
