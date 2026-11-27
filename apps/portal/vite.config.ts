@@ -1,3 +1,4 @@
+// Modified from upstream Plannotator (see custom/CHANGES.md): `base` from PORTAL_BASE.
 import path from 'path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';

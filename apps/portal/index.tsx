@@ -1,3 +1,4 @@
+// Modified from upstream Plannotator (see custom/CHANGES.md): start page and a way back to it.
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from '@plannotator/editor';

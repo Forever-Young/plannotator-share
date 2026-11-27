@@ -8,6 +8,7 @@
  * - Tracking whether current session is from a shared link
  */
 
+// Modified from upstream Plannotator (see custom/CHANGES.md): source-URL loading, autosave and a document library.
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Annotation, type DocumentRenderAs, type ImageAttachment } from '../types';
 import {

@@ -1,0 +1,14 @@
+# Changes to upstream files (Apache-2.0 §4(b))
+
+Upstream: https://github.com/backnotprop/plannotator (commit 1e53a0d when forked). Files changed:
+
+| File | Change |
+|---|---|
+| `packages/ui/hooks/useSharing.ts` | Source-URL loading, autosave, document library hooks (marked `Custom:`) |
+| `packages/ui/components/ExportModal.tsx` | One call to `noteExported()` after a successful copy |
+| `apps/portal/index.tsx` | Start page when nothing is open; "Open another" link |
+| `apps/portal/vite.config.ts` | `base` from `PORTAL_BASE` |
+| `.github/` | Upstream workflows, issue templates and bots removed; `pages.yml` added |
+| `README.md` | Replaced; the upstream one is `README.upstream.md` |
+
+New files: `apps/portal/Landing.tsx`, `packages/ui/utils/customSource.ts` (+ test), everything under `custom/`.

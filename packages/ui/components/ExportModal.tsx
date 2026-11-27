@@ -6,6 +6,7 @@
  * Notes tab: Save plan to Obsidian/Bear without approving
  */
 
+// Modified from upstream Plannotator (see custom/CHANGES.md): marks a document exported after a copy.
 import React, { useState, useEffect } from 'react';
 import { getObsidianSettings, getEffectiveVaultPath } from '../utils/obsidian';
 import { getBearSettings } from '../utils/bear';
