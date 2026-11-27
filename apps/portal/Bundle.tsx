@@ -6,6 +6,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import App from '@plannotator/editor';
 import { RegionBoundary } from '@plannotator/ui/components/RegionBoundary';
+import { ImagePeek, type ImagePeekRow } from '@plannotator/ui/components/ImagePeek';
+import { Icon } from '@plannotator/ui/components/inbox-thread/icons';
+import './switcher.css';
 import { copyTextToClipboard } from '@plannotator/ui/utils/clipboard';
 import {
   bundleAnswer, libraryList, libraryRemove, libraryUpsert, loadDraft, portalBase, setBundleParent, setSourceOverride,
@@ -13,6 +16,7 @@ import {
 } from '@plannotator/ui/utils/customSource';
 
 const BAR = 44;
+const KIND_LABEL: Record<string, string> = { markdown: 'MD', text: 'TXT', html: 'HTML', pdf: 'PDF', image: 'IMG' };
 
 export function Bundle({ bundle, bundleUrl }: { bundle: BundleData; bundleUrl: string }): React.ReactElement {
   const key = `bundle:${bundleUrl}`;
@@ -26,6 +30,7 @@ export function Bundle({ bundle, bundleUrl }: { bundle: BundleData; bundleUrl: s
     }
   });
   const [exporting, setExporting] = useState(false);
+  const [menu, setMenu] = useState(false);
   const doc = bundle.docs[active];
 
   useEffect(() => {
@@ -40,6 +45,8 @@ export function Bundle({ bundle, bundleUrl }: { bundle: BundleData; bundleUrl: s
   }, [key, bundle, bundleUrl]);
 
   const choose = (i: number) => {
+    setMenu(false);
+    if (i < 0 || i >= bundle.docs.length || i === active) return;
     setActive(i);
     try {
       sessionStorage.setItem(storeKey, String(i));
@@ -60,36 +67,73 @@ export function Bundle({ bundle, bundleUrl }: { bundle: BundleData; bundleUrl: s
 
   const counts = useMemo(() => bundle.docs.map((d) => (loadDraft(d.url)?.a.length ?? 0)), [bundle, active, exporting]);
 
+  const [narrow, setNarrow] = useState(() => window.innerWidth < 640);
+  useEffect(() => {
+    const on = () => setNarrow(window.innerWidth < 640);
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  const peekRows: ImagePeekRow[] = [
+    {
+      key: 'files',
+      label: narrow ? bundle.title : 'Files', // a phone's bar has no room for the title
+      items: bundle.docs.map((d, i) => ({
+        key: d.url,
+        name: d.name,
+        thumb: d.kind === 'image' ? d.url : null,
+        tile: (/\.([A-Za-z0-9]{1,5})$/.exec(d.name)?.[1] ?? KIND_LABEL[d.kind]).toUpperCase(),
+        count: counts[i],
+        attached: true,
+      })),
+    },
+  ];
+
   return (
     <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: 'var(--background)', color: 'var(--foreground)' }}>
       <div
-        style={{ height: BAR, flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px', borderBottom: '1px solid var(--border)', font: '13px system-ui, sans-serif' }}
+        style={{ height: BAR, flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px', borderBottom: '1px solid var(--border)', font: '13px system-ui, sans-serif', position: 'relative', zIndex: menu ? 1000 : 'auto' }}
       >
-        <strong style={{ flex: '0 1 auto', minWidth: 0, maxWidth: '28vw', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={bundle.title}>
+        <strong style={{ flex: '0 100 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={bundle.title}>
           {bundle.title}
         </strong>
-        {/* Only the list of files scrolls; the buttons on the right stay on screen. */}
-        <div
-          role="tablist"
-          aria-label={bundle.title}
-          style={{ flex: '1 1 0', minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'thin', height: '100%' }}
-        >
-          {bundle.docs.map((d, i) => (
-            <button
-              key={d.url}
-              role="tab"
-              aria-selected={i === active}
-              onClick={() => choose(i)}
-              style={{
-                flex: '0 0 auto', padding: '5px 10px', borderRadius: 6, whiteSpace: 'nowrap', cursor: 'pointer', color: 'inherit', font: 'inherit',
-                border: '1px solid var(--border)', background: i === active ? 'color-mix(in srgb, var(--primary) 18%, transparent)' : 'transparent',
-              }}
-            >
-              {d.name}
-              {d.kind === 'pdf' || d.kind === 'image' ? ' (view only)' : counts[i] ? ` (${counts[i]})` : ''}
+        {/* The stock Inbox stepper: ‹ 2 of 4 · name ⌄ ›, with its picture list as the dropdown. */}
+        <nav className="ib-stepper" aria-label="Documents in this review" style={{ flex: '0 1 auto', minWidth: 0 }}>
+          <span className="ib-stepbox">
+            <button type="button" className="ib-stepbtn" aria-label="Previous document" aria-disabled={active === 0 ? 'true' : undefined} title={active > 0 ? `Previous: ${bundle.docs[active - 1].name}` : 'This is the first document'} onClick={() => choose(active - 1)}>
+              <Icon name="chevL" size={15} />
             </button>
-          ))}
-        </div>
+            <button
+              type="button"
+              className="ib-steppos"
+              aria-haspopup="grid"
+              aria-expanded={menu}
+              aria-label="Documents"
+              onClick={() => setMenu((m) => !m)}
+              data-peek-opener=""
+            >
+              <span className="ib-stepn">{active + 1} of {bundle.docs.length}</span>
+              <span className="ib-stepn" aria-hidden="true">·</span>
+              <span className="ib-stepnm">{doc.name}</span>
+              <span className={`ib-stepchev${menu ? ' ib-on' : ''}`} aria-hidden="true"><Icon name="chevD" size={13} /></span>
+            </button>
+            <button type="button" className="ib-stepbtn" aria-label="Next document" aria-disabled={active === bundle.docs.length - 1 ? 'true' : undefined} title={active < bundle.docs.length - 1 ? `Next: ${bundle.docs[active + 1].name}` : 'This is the last document'} onClick={() => choose(active + 1)}>
+              <Icon name="chevR" size={15} />
+            </button>
+          </span>
+          {menu && (
+            <div className="ib-filepeek" data-step-list="">
+              <ImagePeek
+                rows={peekRows}
+                current={doc.url}
+                onPick={(k) => choose(bundle.docs.findIndex((d) => d.url === k))}
+                onClose={() => setMenu(false)}
+                variant={narrow ? 'sheet' : 'popover'}
+                label="Documents"
+              />
+            </div>
+          )}
+        </nav>
+        <span style={{ flex: 1 }} />
         <div style={{ flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 10 }}>
           <button onClick={() => setExporting(true)} style={{ padding: '5px 10px', borderRadius: 6, cursor: 'pointer', color: 'inherit', font: 'inherit', border: '1px solid var(--border)', whiteSpace: 'nowrap' }}>
             Export all

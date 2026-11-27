@@ -1,4 +1,4 @@
-// End-to-end check of a bundle: tabs, per-document annotations, a read-only PDF, Export all.
+// End-to-end check of a bundle: the document menu, per-document annotations, a read-only PDF, Export all.
 // Usage: CHROME=... PLAYWRIGHT=... node bundle.mjs <portal-root-url> <bundle-link-path>
 const { chromium } = await import(process.env.PLAYWRIGHT);
 const [root, bundlePath] = process.argv.slice(2);
@@ -8,20 +8,27 @@ let failed = 0;
 const check = (name, ok) => { console.log(ok ? 'ok  ' : 'FAIL', name); if (!ok) failed++; };
 const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('PAGEERROR', e.message));
+const switcher = () => page.getByRole('button', { name: 'Documents' });
+const pick = async (name) => { await switcher().click(); await page.getByRole('gridcell', { name }).click(); };
 await page.goto(root + bundlePath);
-await page.getByRole('tab', { name: /report\.md/ }).waitFor();
-check('bundle shows a tab per document', (await page.getByRole('tab').count()) === 4);
-check('the PDF tab is marked view only', await page.getByRole('tab', { name: /deck\.pdf \(view only\)/ }).isVisible());
+await switcher().waitFor();
+check('title and "1 of 4 · name" are shown', (await switcher().innerText()).replace(/\s+/g, ' ').includes('1 of 4') && (await page.locator('body').innerText()).includes('Review pack'));
+await switcher().click();
+check('the menu lists every document as a tile', (await page.getByRole('gridcell').count()) === 4);
+check('the PDF tile is labelled PDF', (await page.getByRole('gridcell', { name: /deck\.pdf/ }).innerText()).includes('PDF'));
+await page.keyboard.press('Escape');
+check('Esc closes the menu', (await page.getByRole('gridcell').count()) === 0);
 await page.getByText('First paragraph').waitFor(); await page.waitForTimeout(1500);
-await page.mouse.click(822, 163 + 44); // the page-level Comment button, below the 44px tab bar
+await page.mouse.click(822, 163 + 44); // the page-level Comment button, below the 44px bar
 await page.getByPlaceholder('Add a global comment...').fill('comment on report');
 await page.getByRole('button', { name: 'Add', exact: true }).click(); await page.waitForTimeout(800);
-await page.getByRole('tab', { name: /notes\.md/ }).click();
+await page.getByRole('button', { name: 'Next document' }).click();
 await page.getByText('second tab').waitFor(); await page.waitForTimeout(1500);
-check('second document opens in the editor', true);
-await page.getByRole('tab', { name: /deck\.pdf/ }).click(); await page.waitForTimeout(800);
+check('Next opens the second document in the editor', (await switcher().innerText()).includes('2 of 4'));
+await pick(/deck\.pdf/); await page.waitForTimeout(800);
 check('PDF opens in a frame, read-only', (await page.locator('iframe[title="deck.pdf"]').count()) === 1);
-await page.getByRole('tab', { name: /report\.md/ }).click();
+check('Next is disabled on the last document', (await page.getByRole('button', { name: 'Next document' }).getAttribute('aria-disabled')) === 'true');
+await page.getByRole('button', { name: 'Previous document' }).click(); await page.getByRole('button', { name: 'Previous document' }).click(); await page.getByRole('button', { name: 'Previous document' }).click();
 await page.getByText('First paragraph').waitFor(); await page.waitForTimeout(1500);
 check('annotation on the first document is still there after switching', (await page.locator('body').innerText()).includes('comment on report'));
 check('address bar keeps the bundle link', page.url().endsWith(bundlePath));
@@ -37,14 +44,14 @@ check('the copy icon puts the same text on the clipboard', clip === field);
 await dialog.getByRole('button', { name: 'Close', exact: true }).first().click();
 check('closing keeps everything (no clearing)', (await page.getByRole('dialog').count()) === 0 && (await page.locator('body').innerText()).includes('report.md'));
 await page.reload();
-await page.getByRole('tab', { name: /report\.md/ }).waitFor(); await page.waitForTimeout(1800);
+await switcher().waitFor(); await page.waitForTimeout(1800);
 check('reload keeps the bundle and its annotation', (await page.locator('body').innerText()).includes('comment on report'));
 await page.goto(root);
 await page.getByRole('heading', { name: 'Annotate a document' }).waitFor();
 const list = await page.getByRole('region', { name: 'Your documents' }).innerText();
 check('start page lists the bundle once, with its count', list.includes('Review pack') && list.includes('4 documents') && !list.includes('notes.md') && list.includes('1 annotation'));
 await page.getByRole('button', { name: /^Review pack/ }).click();
-await page.getByRole('tab', { name: /report\.md/ }).waitFor();
+await switcher().waitFor();
 await page.getByRole('button', { name: 'Export all' }).click();
 const d2 = page.getByRole('dialog', { name: 'Export all' });
 await d2.getByRole('button', { name: /Clear saved copies/ }).click();
@@ -52,17 +59,18 @@ check('Clear asks inside the page first', await d2.getByRole('group', { name: 'C
 await d2.getByRole('button', { name: 'Clear', exact: true }).click();
 await page.getByRole('heading', { name: 'Annotate a document' }).waitFor();
 check('Clear removes the bundle and its notes', (await page.locator('body').innerText()).includes('Review pack') === false);
-// narrow screen: the buttons on the right stay on screen and only the file list scrolls
-await page.setViewportSize({ width: 420, height: 800 });
+
+// narrow screen: controls stay on screen, the menu fits
+await page.setViewportSize({ width: 380, height: 800 });
 await page.goto(root + bundlePath);
-await page.getByRole('tab').first().waitFor();
-const boxOf = async (loc) => loc.boundingBox();
-const exportBox = await boxOf(page.getByRole('button', { name: 'Export all' }));
-const anotherBox = await boxOf(page.getByRole('link', { name: 'Open another' }));
-check('narrow screen: Export all and Open another are fully on screen', exportBox && anotherBox && exportBox.x >= 0 && exportBox.x + exportBox.width <= 420 && anotherBox.x + anotherBox.width <= 420);
-const scroll = await page.getByRole('tablist').evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth }));
-check('narrow screen: the file list scrolls on its own', scroll.sw > scroll.cw);
-const pageScroll = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-check('narrow screen: the page itself does not scroll sideways', pageScroll);
+await switcher().waitFor();
+const box = async (loc) => loc.boundingBox();
+const eb = await box(page.getByRole('button', { name: 'Export all' }));
+const ob = await box(page.getByRole('link', { name: 'Open another' }));
+check('narrow screen: Export all and Open another are fully on screen', eb && ob && eb.x >= 0 && eb.x + eb.width <= 380 && ob.x + ob.width <= 380);
+check('narrow screen: the page does not scroll sideways', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+await switcher().click();
+const lb = await box(page.getByRole('grid'));
+check('narrow screen: the menu fits the screen', lb && lb.x >= 0 && lb.x + lb.width <= 380);
 await b.close();
 process.exit(failed ? 1 : 0);

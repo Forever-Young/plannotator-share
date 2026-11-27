@@ -1,0 +1,20 @@
+/*
+ * The document switcher of a bundle: "‹ 2 of 4 · name ⌄ ›" and its dropdown.
+ * Copied from the stock Plannotator Inbox stepper (packages/inbox/inbox.css, `.ib-stepper` rules), without the
+ * `.pn-inbox` scope; the dropdown itself is the stock ImagePeek component. Dropdown opens below the bar here
+ * (the Inbox opens it above its bottom bar).
+ */
+.ib-stepper { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ib-stepbox { display: inline-flex; align-items: center; gap: 1px; min-width: 0; padding: 2px; border-radius: 8px; border: 1px solid color-mix(in oklch, var(--border) 60%, transparent); background: color-mix(in oklch, var(--muted) 35%, var(--card)); }
+.ib-stepbtn { width: 28px; height: 28px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; color: var(--muted-foreground); flex: none; cursor: pointer; background: none; border: 0; }
+.ib-stepbtn:hover { background: var(--muted); color: var(--foreground); }
+.ib-stepbtn[aria-disabled="true"] { opacity: 0.35; cursor: default; }
+.ib-stepbtn[aria-disabled="true"]:hover { background: none; color: var(--muted-foreground); }
+.ib-steppos { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border-radius: 6px; min-width: 0; max-width: 420px; font-size: 13.5px; cursor: pointer; background: none; border: 0; color: var(--foreground); }
+.ib-steppos:hover, .ib-steppos[aria-expanded="true"] { background: var(--muted); }
+.ib-steppos .ib-stepn { color: var(--muted-foreground); font-variant-numeric: tabular-nums; font-size: 12.5px; white-space: nowrap; }
+.ib-steppos .ib-stepnm { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ib-stepchev { display: inline-flex; color: var(--muted-foreground); transition: transform 160ms ease; flex: none; }
+.ib-stepchev.ib-on { transform: rotate(180deg); }
+.ib-filepeek { position: absolute; top: calc(100% + 6px); left: 8px; z-index: 30; }
+@media (prefers-reduced-motion: reduce) { .ib-stepchev { transition: none; } }

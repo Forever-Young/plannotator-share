@@ -24,7 +24,8 @@ for a personal share portal. Branch `custom`; upstream `main` is untouched.
   Only copies from the Export dialog count; "Copy Share Link" in the Options menu does not mark an entry.
   Drive/Dropbox/OneDrive links get an explanation instead of a fetch: those hosts block cross-origin reads.
 - Bundles (`apps/portal/Bundle.tsx`): a link to a `bundle.json` (`{"bundle":1,"title":"...","docs":[{"name":"a.md","url":"a.md"}]}`,
-  relative URLs resolve against the bundle's URL) opens several documents as tabs. Markdown, text and HTML open in the
+  relative URLs resolve against the bundle's URL) opens several documents behind the stock Inbox file stepper (`‹ 2 of 4 · name ⌄ ›`; its dropdown is the stock
+  `ImagePeek` grid, a bottom sheet on phones; the stepper CSS is copied into `apps/portal/switcher.css`). Markdown, text and HTML open in the
   editor, annotated and autosaved separately; PDFs (browser's built-in viewer in a frame) and images are view-only.
   The address bar keeps the bundle link. **Export all** opens a dialog with every document's annotations (under its file name) in a field with a copy icon,
   and a separate red "Clear saved copies…" that asks again in the dialog. The start page lists a bundle as one entry. The skill builds bundles from several
