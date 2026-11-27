@@ -384,3 +384,10 @@ export function bundleAnswer(bundle: Bundle, draftFor: (url: string) => Autosave
   }
   return parts.join('\n\n');
 }
+
+/**
+ * This build is a static web page with no Plannotator server behind it, so settings and shortcuts that only
+ * make sense with a backend (saving plans to disk or notes apps, hooks, file browser, auto-closing the tab,
+ * the repository owner in tab titles) are not offered.
+ */
+export const WEB_ONLY = true;

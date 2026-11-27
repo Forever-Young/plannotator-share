@@ -1,3 +1,4 @@
+// Modified from upstream Plannotator (see custom/CHANGES.md): WEB_ONLY hides settings that need a backend.
 import React from 'react';
 import {
   formatShortcutBindingTokens,
@@ -9,6 +10,7 @@ import {
   type ShortcutScopeDefinition,
 } from '../shortcuts';
 import { isMac, modKey, altKey } from '../utils/platform';
+import { WEB_ONLY } from '../utils/customSource'; // Custom: no backend, so no submit/save shortcuts
 
 /* ─── Key cap component ─── */
 
@@ -165,8 +167,7 @@ function scopeSections(scope: ShortcutScopeDefinition<any>): ShortcutSection[] {
 const planActionShortcuts: ShortcutSection = {
   title: 'Actions',
   shortcuts: [
-    { keys: [modKey, enter], desc: 'Submit / Approve' },
-    { keys: [modKey, 'S'], desc: 'Save to notes app' },
+    ...(WEB_ONLY ? [] : [{ keys: [modKey, enter], desc: 'Submit / Approve' }, { keys: [modKey, 'S'], desc: 'Save to notes app' }]),
     { keys: [modKey, 'P'], desc: 'Print plan' },
     { keys: ['Esc'], desc: 'Close dialog' },
   ],
@@ -175,8 +176,7 @@ const planActionShortcuts: ShortcutSection = {
 const annotateActionShortcuts: ShortcutSection = {
   title: 'Actions',
   shortcuts: [
-    { keys: [modKey, enter], desc: 'Send annotations' },
-    { keys: [modKey, 'S'], desc: 'Save to notes app' },
+    ...(WEB_ONLY ? [] : [{ keys: [modKey, enter], desc: 'Send annotations' }, { keys: [modKey, 'S'], desc: 'Save to notes app' }]),
     { keys: [modKey, 'P'], desc: 'Print document' },
   ],
 };

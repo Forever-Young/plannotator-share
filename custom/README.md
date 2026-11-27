@@ -37,9 +37,11 @@ for a personal share portal. Branch `custom`; upstream `main` is untouched.
   is for an agent with the skill (`import` prints the notes from it).
 - Export dialog: links are made on this site; Share offers a `#` link only up to 2 KB (otherwise it points to the Annotations
   text), and the hosted short-link service is switched off, so nothing leaves the browser.
+- Settings: `WEB_ONLY` (in `customSource.ts`) hides what needs a backend: the Saving, Hooks, Files, Obsidian, Bear, Octarine and
+  Notion tabs, Auto-close Tab, the repository-owner option and the Submit/Save shortcuts in the list.
 - `PORTAL_BASE=/repo/` at build time hosts the portal under a sub-path (GitHub project pages).
 - `custom/e2e/`: `serve.py` (static portal with SPA fallback plus a CORS document host) and
-  `autosave.mjs`, `landing.mjs`, `bundle.mjs`, `export.mjs`, `answers.mjs` and `single.mjs`, `export.mjs` (Playwright checks: annotate, reload, library, export prompt, paste box, links, Drive message).
+  `autosave.mjs`, `landing.mjs`, `bundle.mjs`, `export.mjs`, `answers.mjs`, `single.mjs` and `settings.mjs`, `export.mjs` (Playwright checks: annotate, reload, library, export prompt, paste box, links, Drive message).
 
 CORS: a document host must send `Access-Control-Allow-Origin` for the portal's origin (GET only). On S3-compatible
 storage that is a bucket CORS rule; on a CDN a response header rule.

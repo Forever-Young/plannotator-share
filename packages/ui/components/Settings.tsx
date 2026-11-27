@@ -1,3 +1,4 @@
+// Modified from upstream Plannotator (see custom/CHANGES.md): WEB_ONLY hides settings that need a backend.
 import type { UpdateCheckSetting } from '../hooks/useUpdateCheckSetting';
 import { cookieHostDescription, type CookieHostSetting } from '../hooks/useCookieHostSetting';
 import type { PackageChangesSetting } from '../hooks/usePackageChangesSetting';
@@ -86,6 +87,7 @@ import { modKey, modKeyWord } from '../utils/platform';
 import { getAIProviderSettings, resolveAIProviderSelection } from '../utils/aiProvider';
 import { AISettingsTab } from './AISettingsTab';
 import { HooksTab } from './settings/HooksTab';
+import { WEB_ONLY } from '../utils/customSource'; // Custom: no backend, so no saving/hooks/integrations
 import { QuickLabelsTab } from './settings/QuickLabelsTab';
 import { OverlayScrollArea } from './OverlayScrollArea';
 import {
@@ -768,7 +770,7 @@ export const Settings: React.FC<SettingsProps> = ({ taterMode, onTaterModeChange
     // post-approval permission mode / agent switch) stay plan-only.
     if (mode === 'plan' || annotateDocumentTabs) {
       t.push({ id: 'display', label: 'Display' });
-      t.push({ id: 'saving', label: 'Saving' });
+      if (!WEB_ONLY) t.push({ id: 'saving', label: 'Saving' });
       t.push({ id: 'labels', label: 'Labels' });
     }
     if (mode === 'review') {
@@ -784,13 +786,13 @@ export const Settings: React.FC<SettingsProps> = ({ taterMode, onTaterModeChange
       t.push({ id: 'vim', label: 'Vim' });
     }
     t.push({ id: 'shortcuts', label: 'Shortcuts' });
-    if (mode === 'plan') {
+    if (mode === 'plan' && !WEB_ONLY) {
       t.push({ id: 'hooks', label: 'Hooks' });
     }
     return t;
   }, [mode, annotateDocumentTabs, aiProviders.length]);
 
-  const integrationTabs: { id: SettingsTab; label: string }[] = [
+  const integrationTabs: { id: SettingsTab; label: string }[] = WEB_ONLY ? [] : [
     { id: 'files', label: 'Files' },
     ...(mode === 'plan' || annotateDocumentTabs
       ? [{ id: 'obsidian' as SettingsTab, label: 'Obsidian' }, { id: 'bear' as SettingsTab, label: 'Bear' }, { id: 'octarine' as SettingsTab, label: 'Octarine' }, ...(isNotionAvailable() ? [{ id: 'notion' as SettingsTab, label: 'Notion' }] : [])]
@@ -1195,7 +1197,7 @@ export const Settings: React.FC<SettingsProps> = ({ taterMode, onTaterModeChange
 
                     {/* Hide the repository owner: opt-in, cookie-only. On names
                         the repository alone (utils/repoLabel). */}
-                    {!hideRepoOwnerSetting && (
+                    {!hideRepoOwnerSetting && !WEB_ONLY && (
                       <>
                         <div className="border-t border-border" />
                         <div data-repo-owner-setting="true">
@@ -1463,6 +1465,7 @@ export const Settings: React.FC<SettingsProps> = ({ taterMode, onTaterModeChange
                       </>
                     )}
 
+                    {!WEB_ONLY && (<>
                     <div className="border-t border-border" />
 
                     {/* Auto-close Tab */}
@@ -1487,6 +1490,7 @@ export const Settings: React.FC<SettingsProps> = ({ taterMode, onTaterModeChange
                         {AUTO_CLOSE_OPTIONS.find(o => o.value === autoCloseDelay)?.description}
                       </div>
                     </div>
+                    </>)}
                   </>
                 )}
 
