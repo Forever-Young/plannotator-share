@@ -18,3 +18,5 @@
 .ib-stepchev.ib-on { transform: rotate(180deg); }
 .ib-filepeek { position: absolute; top: calc(100% + 6px); left: 8px; z-index: 30; }
 @media (prefers-reduced-motion: reduce) { .ib-stepchev { transition: none; } }
+/* The Inbox draws its icons with this rule, scoped to `.pn-inbox`; without it a path is filled black. */
+svg.ib-ic { flex: none; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }

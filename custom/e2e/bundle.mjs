@@ -13,6 +13,9 @@ const pick = async (name) => { await switcher().click(); await page.getByRole('g
 await page.goto(root + bundlePath);
 await switcher().waitFor();
 check('title and "1 of 4 · name" are shown', (await switcher().innerText()).replace(/\s+/g, ' ').includes('1 of 4') && (await page.locator('body').innerText()).includes('Review pack'));
+const icon = await page.locator('.ib-stepbtn svg').first().evaluate((el) => { const c = getComputedStyle(el); return { fill: c.fill, stroke: c.stroke }; });
+check('stepper arrows are drawn as strokes, not black fills', icon.fill === 'none' && icon.stroke !== 'none');
+check('the page asks Dark Reader to stay out', (await page.locator('meta[name="darkreader-lock"]').count()) === 1);
 await switcher().click();
 check('the menu lists every document as a tile', (await page.getByRole('gridcell').count()) === 4);
 check('the PDF tile is labelled PDF', (await page.getByRole('gridcell', { name: /deck\.pdf/ }).innerText()).includes('PDF'));
