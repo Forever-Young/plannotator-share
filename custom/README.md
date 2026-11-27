@@ -29,6 +29,7 @@ for a personal share portal. Branch `custom`; upstream `main` is untouched.
   The address bar keeps the bundle link. **Export all** copies every document's annotations under its file name, then
   offers to clear the saved copies. The start page lists a bundle as one entry. The skill builds bundles from several
   files, or any PDF or image, uploading each file and then `bundle.json`.
+- A link straight to an image or a PDF (pasted on the start page, or `/<host>/<path>.png`) opens it read-only as a one-file bundle.
 - Notes-only link (`#<payload>` with `{n:1, u?, a}`): Export > Share offers it first. With `u` (the document came from a link)
   opening it fetches the document and lays the notes over it; without `u` it explains that it holds notes only and
   is for an agent with the skill (`import` prints the notes from it).
@@ -36,7 +37,7 @@ for a personal share portal. Branch `custom`; upstream `main` is untouched.
   text), and the hosted short-link service is switched off, so nothing leaves the browser.
 - `PORTAL_BASE=/repo/` at build time hosts the portal under a sub-path (GitHub project pages).
 - `custom/e2e/`: `serve.py` (static portal with SPA fallback plus a CORS document host) and
-  `autosave.mjs`, `landing.mjs`, `bundle.mjs`, `export.mjs` and `answers.mjs`, `export.mjs` (Playwright checks: annotate, reload, library, export prompt, paste box, links, Drive message).
+  `autosave.mjs`, `landing.mjs`, `bundle.mjs`, `export.mjs`, `answers.mjs` and `single.mjs`, `export.mjs` (Playwright checks: annotate, reload, library, export prompt, paste box, links, Drive message).
 
 CORS: a document host must send `Access-Control-Allow-Origin` for the portal's origin (GET only). On S3-compatible
 storage that is a bucket CORS rule; on a CDN a response header rule.

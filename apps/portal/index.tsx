@@ -4,7 +4,7 @@ import ReactDOM from 'react-dom/client';
 import App from '@plannotator/editor';
 import '@plannotator/editor/styles';
 import { onCaughtRenderError, RegionBoundary } from '@plannotator/ui/components/RegionBoundary';
-import { parseBundle, portalBase, sourceUrlFromLocation } from '@plannotator/ui/utils/customSource';
+import { docKindFor, parseBundle, portalBase, sourceUrlFromLocation } from '@plannotator/ui/utils/customSource';
 import { Bundle } from './Bundle';
 import { Landing, shouldShowLanding } from './Landing';
 
@@ -38,7 +38,12 @@ if (shouldShowLanding()) {
 } else {
   // Custom: a source link may be a bundle (several documents); anything else opens in the editor.
   const sourceUrl = sourceUrlFromLocation(window.location);
-  if (sourceUrl && /\.json(\?|$)/i.test(sourceUrl)) {
+  const fileName = sourceUrl ? decodeURIComponent(new URL(sourceUrl).pathname.split('/').pop() || sourceUrl) : '';
+  const fileKind = sourceUrl ? docKindFor(fileName) : null;
+  if (sourceUrl && (fileKind === 'pdf' || fileKind === 'image')) {
+    // A link straight to a PDF or an image: show it, read-only, like a one-file bundle.
+    root.render(<Bundle bundle={{ title: fileName, docs: [{ name: fileName, url: sourceUrl, kind: fileKind }] }} bundleUrl={sourceUrl} />);
+  } else if (sourceUrl && /\.json(\?|$)/i.test(sourceUrl)) {
     fetch(sourceUrl)
       .then((r) => (r.ok ? r.text() : ''))
       .then((body) => {
