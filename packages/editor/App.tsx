@@ -6294,6 +6294,13 @@ const App: React.FC = () => {
 
   const handleCopyShareLink = async () => {
     const url = await ensureShareLink();
+    if (url && url.length > 2048 && !pasteApiUrl) {
+      // Custom: a link that long breaks in most messengers; offer the plain text instead.
+      setInitialExportTab('annotations');
+      setShowExport(true);
+      toast.error('Too long for a link. Copy the annotations text instead.');
+      return;
+    }
     if (!url) {
       setInitialExportTab('share');
       setShowExport(true);

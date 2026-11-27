@@ -6,7 +6,7 @@ Upstream: https://github.com/backnotprop/plannotator (commit 1e53a0d when forked
 |---|---|
 | `packages/ui/hooks/useSharing.ts` | Source-URL loading, autosave, document library hooks (marked `Custom:`) |
 | `packages/editor/App.tsx` | One prop: the short-link button only exists when a paste service is configured |
-| `packages/ui/components/ExportModal.tsx` | One call to `noteExported()` after a successful copy |
+| `packages/ui/components/ExportModal.tsx` | `noteExported()` after a copy; no link over 2 KB, text offered instead |
 | `apps/portal/index.tsx` | Start page when nothing is open; bundle detection; "Open another" link |
 | `apps/portal/vite.config.ts` | `base` from `PORTAL_BASE` |
 | `.github/` | Upstream workflows, issue templates and bots removed; `pages.yml` added |

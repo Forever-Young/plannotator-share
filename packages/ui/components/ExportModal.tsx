@@ -100,7 +100,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   onSaveToNotes = defaultSaveToNotes,
   wrapCopiedAnnotations = wrapFeedbackForAgent,
 }) => {
-  const defaultTab = initialTab || (sharingEnabled ? 'share' : 'annotations');
+  // Custom: no short-link service here, so a link longer than 2 KB is not offered; the text is.
+  const linkTooLong = shareUrl.length > 2048 && !onGenerateShortUrl;
+  const defaultTab = initialTab || (sharingEnabled && !linkTooLong ? 'share' : 'annotations');
   const [activeTab, setActiveTab] = useState<Tab>(defaultTab);
   const [copied, setCopied] = useState<'short' | 'full' | 'annotations' | false>(false);
   const [saveStatus, setSaveStatus] = useState<Record<SaveTarget, SaveStatus>>({ obsidian: 'idle', bear: 'idle', octarine: 'idle', notion: 'idle' });
@@ -110,7 +112,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   // Reset tab when modal opens
   useEffect(() => {
     if (isOpen) {
-      setActiveTab(initialTab || (sharingEnabled ? 'share' : 'annotations'));
+      setActiveTab(initialTab || (sharingEnabled && !linkTooLong ? 'share' : 'annotations'));
     }
   }, [isOpen, initialTab, sharingEnabled]);
 
@@ -372,7 +374,22 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               ) : null}
 
               {/* Full hash URL — hidden when hash-based sharing is unavailable (HTML mode) */}
-              {!hashUnavailable && <div>
+              {linkTooLong && (
+                <div className="p-3 rounded-lg border bg-amber-500/10 border-amber-500/20 text-xs text-amber-600 dark:text-amber-400">
+                  <p className="mb-2">
+                    This document with its notes makes a link of {shareUrlSize}, too long for most messaging apps.
+                    Copy the annotations as text instead.
+                  </p>
+                  <button
+                    onClick={() => setActiveTab('annotations')}
+                    className="px-3 py-1.5 rounded-md text-xs font-medium bg-primary text-primary-foreground hover:opacity-90 transition-opacity"
+                  >
+                    Open Annotations
+                  </button>
+                </div>
+              )}
+
+              {!hashUnavailable && !linkTooLong && <div>
                 <label className="block text-xs font-medium text-muted-foreground mb-2">
                   {shortShareUrl ? 'Full URL (backup)' : 'Shareable URL'}
                 </label>
